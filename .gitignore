@@ -1,0 +1,15 @@
+# Godot
+.godot/
+*.import
+build/
+export_presets.cfg
+
+# per-environment client settings (commit client_config.example.cfg instead)
+client_config.cfg
+
+# multiplayer server
+server/node_modules/
+server/data/
+server/config.dev.js
+server/config.qa.js
+server/config.prod.js

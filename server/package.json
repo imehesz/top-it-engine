@@ -1,0 +1,16 @@
+{
+  "name": "top-it-server",
+  "version": "0.1.0",
+  "description": "Top-It authoritative multiplayer game server (WebSocket + leaderboard API)",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/run.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "mysql2": "^3.22.5",
+    "ws": "^8.21.0"
+  }
+}

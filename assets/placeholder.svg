@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200">
+  <rect width="320" height="200" rx="14" fill="#2b3240"/>
+  <rect x="8" y="8" width="304" height="184" rx="10" fill="none" stroke="#4a5568" stroke-width="3" stroke-dasharray="10 8"/>
+  <!-- placeholder car silhouette -->
+  <path d="M60 128 q10 -26 44 -30 l24 -20 q10 -8 26 -8 h46 q16 0 24 10 l18 18 q28 4 34 22 l2 8 h-22 a20 20 0 0 0 -40 0 h-96 a20 20 0 0 0 -40 0 h-20 z" fill="#8b97ad"/>
+  <circle cx="120" cy="140" r="16" fill="#1a1f2a" stroke="#8b97ad" stroke-width="5"/>
+  <circle cx="240" cy="140" r="16" fill="#1a1f2a" stroke="#8b97ad" stroke-width="5"/>
+  <text x="160" y="182" text-anchor="middle" font-family="sans-serif" font-size="15" fill="#6b7686">card art placeholder</text>
+</svg>

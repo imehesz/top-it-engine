@@ -1,0 +1,578 @@
+{
+  "deck_id": "modern-classics",
+  "deck_name": "Modern Classics 1990-2010",
+  "stats": [
+    {
+      "key": "top_speed",
+      "label": "Top Speed (mph)",
+      "higher_wins": true
+    },
+    {
+      "key": "zero_to_sixty",
+      "label": "0-60 mph (sec)",
+      "higher_wins": false
+    },
+    {
+      "key": "horsepower",
+      "label": "Horsepower (bhp)",
+      "higher_wins": true
+    },
+    {
+      "key": "engine_size",
+      "label": "Engine Size (cc)",
+      "higher_wins": true
+    }
+  ],
+  "cards": [
+    {
+      "id": "car_001",
+      "name": "1990 Honda NSX",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 181,
+        "zero_to_sixty": 4.5,
+        "horsepower": 329,
+        "engine_size": 4998
+      }
+    },
+    {
+      "id": "car_002",
+      "name": "1990 Lamborghini Diablo",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 173,
+        "zero_to_sixty": 4.4,
+        "horsepower": 392,
+        "engine_size": 2998
+      }
+    },
+    {
+      "id": "car_003",
+      "name": "1991 Bugatti EB110",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 179,
+        "zero_to_sixty": 4.8,
+        "horsepower": 297,
+        "engine_size": 1998
+      }
+    },
+    {
+      "id": "car_004",
+      "name": "1991 Mazda RX-7",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 169,
+        "zero_to_sixty": 4.6,
+        "horsepower": 310,
+        "engine_size": 3799
+      }
+    },
+    {
+      "id": "car_005",
+      "name": "1992 McLaren F1",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 162,
+        "zero_to_sixty": 5.5,
+        "horsepower": 231,
+        "engine_size": 3799
+      }
+    },
+    {
+      "id": "car_006",
+      "name": "1992 Jaguar XJ220",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 170,
+        "zero_to_sixty": 5.3,
+        "horsepower": 286,
+        "engine_size": 2998
+      }
+    },
+    {
+      "id": "car_007",
+      "name": "1993 Toyota Supra",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 187,
+        "zero_to_sixty": 4.2,
+        "horsepower": 380,
+        "engine_size": 3799
+      }
+    },
+    {
+      "id": "car_008",
+      "name": "1994 Aston Martin DB7",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 188,
+        "zero_to_sixty": 4.2,
+        "horsepower": 398,
+        "engine_size": 7993
+      }
+    },
+    {
+      "id": "car_009",
+      "name": "1994 Ferrari F355",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 185,
+        "zero_to_sixty": 4.4,
+        "horsepower": 444,
+        "engine_size": 5204
+      }
+    },
+    {
+      "id": "car_010",
+      "name": "1995 Porsche 911 Turbo (993)",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 185,
+        "zero_to_sixty": 4.8,
+        "horsepower": 433,
+        "engine_size": 4998
+      }
+    },
+    {
+      "id": "car_011",
+      "name": "1995 Nissan Skyline GT-R R33",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 186,
+        "zero_to_sixty": 3.8,
+        "horsepower": 472,
+        "engine_size": 3799
+      }
+    },
+    {
+      "id": "car_012",
+      "name": "1996 Dodge Viper GTS",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 183,
+        "zero_to_sixty": 4.1,
+        "horsepower": 395,
+        "engine_size": 6162
+      }
+    },
+    {
+      "id": "car_013",
+      "name": "1996 Lotus Elise",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 170,
+        "zero_to_sixty": 5.2,
+        "horsepower": 294,
+        "engine_size": 2498
+      }
+    },
+    {
+      "id": "car_014",
+      "name": "1997 Chevrolet Corvette C5",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 176,
+        "zero_to_sixty": 4.1,
+        "horsepower": 404,
+        "engine_size": 5998
+      }
+    },
+    {
+      "id": "car_015",
+      "name": "1998 Subaru Impreza 22B",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 188,
+        "zero_to_sixty": 4.5,
+        "horsepower": 483,
+        "engine_size": 3998
+      }
+    },
+    {
+      "id": "car_016",
+      "name": "1998 Nissan Skyline GT-R R34",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 168,
+        "zero_to_sixty": 5.1,
+        "horsepower": 352,
+        "engine_size": 3998
+      }
+    },
+    {
+      "id": "car_017",
+      "name": "1999 Pagani Zonda C12",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 183,
+        "zero_to_sixty": 3.8,
+        "horsepower": 507,
+        "engine_size": 2498
+      }
+    },
+    {
+      "id": "car_018",
+      "name": "1999 Ferrari 360 Modena",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 172,
+        "zero_to_sixty": 4.2,
+        "horsepower": 365,
+        "engine_size": 4998
+      }
+    },
+    {
+      "id": "car_019",
+      "name": "2000 BMW M3 (E46)",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 195,
+        "zero_to_sixty": 4.1,
+        "horsepower": 498,
+        "engine_size": 2998
+      }
+    },
+    {
+      "id": "car_020",
+      "name": "2001 Porsche 911 GT2 (996)",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 184,
+        "zero_to_sixty": 4.4,
+        "horsepower": 376,
+        "engine_size": 4998
+      }
+    },
+    {
+      "id": "car_021",
+      "name": "2001 Lamborghini Murcielago",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 194,
+        "zero_to_sixty": 3.7,
+        "horsepower": 500,
+        "engine_size": 5204
+      }
+    },
+    {
+      "id": "car_022",
+      "name": "2002 Ferrari Enzo",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 190,
+        "zero_to_sixty": 3.6,
+        "horsepower": 485,
+        "engine_size": 2998
+      }
+    },
+    {
+      "id": "car_023",
+      "name": "2002 Koenigsegg CC8S",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 198,
+        "zero_to_sixty": 3.6,
+        "horsepower": 498,
+        "engine_size": 5998
+      }
+    },
+    {
+      "id": "car_024",
+      "name": "2003 Ford GT",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 199,
+        "zero_to_sixty": 3.6,
+        "horsepower": 568,
+        "engine_size": 4998
+      }
+    },
+    {
+      "id": "car_025",
+      "name": "2003 Bentley Continental GT",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 181,
+        "zero_to_sixty": 4.3,
+        "horsepower": 505,
+        "engine_size": 2998
+      }
+    },
+    {
+      "id": "car_026",
+      "name": "2004 Porsche Carrera GT",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 193,
+        "zero_to_sixty": 3.6,
+        "horsepower": 520,
+        "engine_size": 1998
+      }
+    },
+    {
+      "id": "car_027",
+      "name": "2004 Maserati MC12",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 195,
+        "zero_to_sixty": 4,
+        "horsepower": 469,
+        "engine_size": 2998
+      }
+    },
+    {
+      "id": "car_028",
+      "name": "2005 Aston Martin V8 Vantage",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 197,
+        "zero_to_sixty": 3.6,
+        "horsepower": 571,
+        "engine_size": 4998
+      }
+    },
+    {
+      "id": "car_029",
+      "name": "2005 Bugatti Veyron 16.4",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 191,
+        "zero_to_sixty": 4.1,
+        "horsepower": 463,
+        "engine_size": 2498
+      }
+    },
+    {
+      "id": "car_030",
+      "name": "2006 Audi R8",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 193,
+        "zero_to_sixty": 3.3,
+        "horsepower": 552,
+        "engine_size": 5204
+      }
+    },
+    {
+      "id": "car_031",
+      "name": "2006 Ferrari 599 GTB",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 186,
+        "zero_to_sixty": 3.6,
+        "horsepower": 516,
+        "engine_size": 1998
+      }
+    },
+    {
+      "id": "car_032",
+      "name": "2007 Nissan GT-R (R35)",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 198,
+        "zero_to_sixty": 3.7,
+        "horsepower": 563,
+        "engine_size": 3799
+      }
+    },
+    {
+      "id": "car_033",
+      "name": "2007 Alfa Romeo 8C Competizione",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 187,
+        "zero_to_sixty": 3.8,
+        "horsepower": 523,
+        "engine_size": 3998
+      }
+    },
+    {
+      "id": "car_034",
+      "name": "2008 Chevrolet Corvette ZR1",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 209,
+        "zero_to_sixty": 3.3,
+        "horsepower": 605,
+        "engine_size": 2998
+      }
+    },
+    {
+      "id": "car_035",
+      "name": "2008 Lamborghini Gallardo LP560",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 201,
+        "zero_to_sixty": 3.2,
+        "horsepower": 669,
+        "engine_size": 3998
+      }
+    },
+    {
+      "id": "car_036",
+      "name": "2009 Ferrari 458 Italia",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 216,
+        "zero_to_sixty": 3,
+        "horsepower": 674,
+        "engine_size": 3799
+      }
+    },
+    {
+      "id": "car_037",
+      "name": "2009 Aston Martin One-77",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 196,
+        "zero_to_sixty": 2.9,
+        "horsepower": 623,
+        "engine_size": 4998
+      }
+    },
+    {
+      "id": "car_038",
+      "name": "2010 Lexus LFA",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 209,
+        "zero_to_sixty": 2.9,
+        "horsepower": 690,
+        "engine_size": 5204
+      }
+    },
+    {
+      "id": "car_039",
+      "name": "2010 McLaren MP4-12C",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 189,
+        "zero_to_sixty": 3.8,
+        "horsepower": 512,
+        "engine_size": 6162
+      }
+    },
+    {
+      "id": "car_040",
+      "name": "2010 Mercedes-Benz SLS AMG",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 210,
+        "zero_to_sixty": 2.7,
+        "horsepower": 678,
+        "engine_size": 3799
+      }
+    },
+    {
+      "id": "car_041",
+      "name": "1999 Mitsubishi Lancer Evo VI",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 175,
+        "zero_to_sixty": 4.2,
+        "horsepower": 381,
+        "engine_size": 1998
+      }
+    },
+    {
+      "id": "car_042",
+      "name": "1999 Honda S2000",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 182,
+        "zero_to_sixty": 3.9,
+        "horsepower": 498,
+        "engine_size": 5998
+      }
+    },
+    {
+      "id": "car_043",
+      "name": "2006 Dodge Charger SRT8",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 206,
+        "zero_to_sixty": 3.4,
+        "horsepower": 615,
+        "engine_size": 4998
+      }
+    },
+    {
+      "id": "car_044",
+      "name": "2007 Ford Mustang Shelby GT500",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 199,
+        "zero_to_sixty": 3.5,
+        "horsepower": 596,
+        "engine_size": 6162
+      }
+    },
+    {
+      "id": "car_045",
+      "name": "2004 Pontiac GTO",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 199,
+        "zero_to_sixty": 3.7,
+        "horsepower": 549,
+        "engine_size": 2498
+      }
+    },
+    {
+      "id": "car_046",
+      "name": "2006 Audi RS4",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 207,
+        "zero_to_sixty": 3.1,
+        "horsepower": 623,
+        "engine_size": 3799
+      }
+    },
+    {
+      "id": "car_047",
+      "name": "2005 BMW M5 (E60)",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 181,
+        "zero_to_sixty": 4.1,
+        "horsepower": 512,
+        "engine_size": 5998
+      }
+    },
+    {
+      "id": "car_048",
+      "name": "2004 Subaru WRX STI",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 191,
+        "zero_to_sixty": 4.5,
+        "horsepower": 421,
+        "engine_size": 3799
+      }
+    },
+    {
+      "id": "car_049",
+      "name": "2006 Lotus Exige S",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 193,
+        "zero_to_sixty": 4.4,
+        "horsepower": 521,
+        "engine_size": 3998
+      }
+    },
+    {
+      "id": "car_050",
+      "name": "2004 Volkswagen Golf R32",
+      "image": "placeholder.svg",
+      "stats": {
+        "top_speed": 185,
+        "zero_to_sixty": 3.8,
+        "horsepower": 526,
+        "engine_size": 3998
+      }
+    }
+  ]
+}
