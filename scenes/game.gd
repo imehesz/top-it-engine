@@ -9,8 +9,8 @@ extends Control
 ## the picker's lead during the respond phase, then the round's telling
 ## card at the reveal (in 1v1 simply your opponent's card). Your slot
 ## always shows the hand card you have selected in the strip at the
-## bottom; as picker you commit by tapping a stat panel, as responder by
-## tapping PLAY.
+## bottom; everyone commits with the PLAY button — the picker after also
+## tapping the stat panel to fight on (so a stray tap can't play a card).
 
 const WIN_COLOR := Color(0.55, 1.0, 0.55)
 const LOSE_COLOR := Color(1.0, 0.55, 0.55)
@@ -28,10 +28,10 @@ const CARD_PLACEHOLDER := preload("res://assets/placeholder.svg")
 const PHOTO_RECT := Rect2(0.070, 0.102, 0.343, 0.766)
 const NAME_RECT := Rect2(0.468, 0.106, 0.464, 0.078)
 const STAT_RECTS: Array[Rect2] = [
-	Rect2(0.468, 0.294, 0.217, 0.262),
-	Rect2(0.720, 0.294, 0.212, 0.262),
-	Rect2(0.468, 0.603, 0.217, 0.262),
-	Rect2(0.720, 0.603, 0.212, 0.262),
+	Rect2(0.4650, 0.2912, 0.2195, 0.2615),
+	Rect2(0.7185, 0.2912, 0.2195, 0.2615),
+	Rect2(0.4650, 0.6015, 0.2195, 0.2615),
+	Rect2(0.7185, 0.6015, 0.2195, 0.2615),
 ]
 
 var local_game: LocalGame # null when online
@@ -53,6 +53,7 @@ var phase := "waiting" # pick | respond | reveal | gp | over
 var i_am_picker := false
 var have_committed := false # played (as picker) or responded (as responder)
 var selected_idx := 0
+var selected_stat := "" # picker's chosen stat, armed but not yet played
 var lead_seat := -1
 var lead_card: Dictionary = {}
 var lead_stat := ""
@@ -167,6 +168,7 @@ func _start_round(ends_in: int) -> void:
 	lead_seat = -1
 	lead_card = {}
 	lead_stat = ""
+	selected_stat = ""
 	selected_idx = clampi(selected_idx, 0, maxi(0, my_hand.size() - 1))
 	round_label.text = "ROUND %d/%d" % [round_no, total_rounds]
 	_frame_show_back(table)
@@ -175,7 +177,7 @@ func _start_round(ends_in: int) -> void:
 	_refresh_hand()
 	_show_selected_card()
 	if i_am_picker:
-		_set_status("Your lead! Tap a card below, then tap the stat to fight on.")
+		_set_status("Your lead! Tap a card and the stat to fight on, then PLAY THIS CARD.")
 	else:
 		_set_status("%s is choosing a card..." % _name_of(picker))
 	_arm_timer(ends_in)
@@ -190,9 +192,8 @@ func _on_picker_played(msg: Dictionary) -> void:
 		_set_status("Waiting for the other player(s) to answer...")
 	else:
 		_frame_show_card(table, lead_card, lead_stat, Color.WHITE)
-		var def := _stat_def(lead_stat)
-		_set_status("Beat %s: %s! Tap a card below — win it, tie it, or dump a weak one."
-				% [str(def.get("label", lead_stat)), str(lead_card.get("stats", {}).get(lead_stat))])
+		_arm_dot(table, lead_stat) # amber orbit marks the stat to beat
+		_set_status("Answer with any card — win it, tie it, or dump a weak one.")
 		_show_selected_card()
 		_arm_timer(int(msg.get("ends_in", 0)))
 
@@ -382,7 +383,7 @@ func _build_ui() -> void:
 	play_btn = Button.new()
 	play_btn.text = "PLAY THIS CARD"
 	play_btn.add_theme_font_size_override("font_size", 18)
-	play_btn.pressed.connect(_commit_response)
+	play_btn.pressed.connect(_on_play_pressed)
 	play_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	play_btn.visible = false
 	action.add_child(play_btn)
@@ -466,7 +467,11 @@ func _make_card_frame(parent: Node, interactive: bool) -> Dictionary:
 		if interactive:
 			var b := Button.new()
 			b.flat = true # the template's panels ARE the button visuals
-			b.add_theme_font_size_override("font_size", 11)
+			b.focus_mode = Control.FOCUS_NONE # armed stat shows as the orbit dot
+			# Clip so long stat labels can't inflate the min size past the
+			# anchored panel rect (Godot grows a clamped control rightward).
+			b.clip_text = true
+			b.add_theme_font_size_override("font_size", 10)
 			b.add_theme_color_override("font_outline_color", Color.BLACK)
 			b.add_theme_constant_override("outline_size", 5)
 			b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.55))
@@ -476,29 +481,48 @@ func _make_card_frame(parent: Node, interactive: bool) -> Dictionary:
 			var l := Label.new()
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			l.add_theme_font_size_override("font_size", 11)
+			l.clip_text = true # same min-size clamp as the button variant
+			l.add_theme_font_size_override("font_size", 10)
 			l.add_theme_color_override("font_outline_color", Color.BLACK)
 			l.add_theme_constant_override("outline_size", 5)
 			c = l
 		root.add_child(c)
 		_anchor(c, STAT_RECTS[i])
 		stat_controls.append(c)
+	var dot := SelectionDot.new()
+	if not interactive:
+		dot.color = Color(1.0, 0.65, 0.2) # amber: the stat to beat, not my pick
+	dot.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.visible = false
+	root.add_child(dot)
 	var back := TextureRect.new()
 	back.texture = CARD_BACK
 	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(back)
-	return {"root": root, "photo": photo, "name_label": name_label, "stat_controls": stat_controls, "back": back}
+	return {"root": root, "photo": photo, "name_label": name_label, "stat_controls": stat_controls, "dot": dot, "back": back}
+
+
+## Starts a frame's dot orbiting the given stat's panel (no-op on an
+## unknown key). Any later _frame_show_* call on the frame hides it again.
+func _arm_dot(f: Dictionary, stat_key: String) -> void:
+	for i in mini(stats.size(), STAT_RECTS.size()):
+		if str(stats[i]["key"]) == stat_key:
+			f.dot.orbit = STAT_RECTS[i]
+			f.dot.visible = true
 
 
 func _frame_show_back(f: Dictionary) -> void:
 	f.back.visible = true
+	f.dot.visible = false
 	f.root.modulate = Color.WHITE
 
 
 ## Face-up card in a frame; the fought stat (if any) gets a ▶ marker.
 func _frame_show_card(f: Dictionary, card: Dictionary, marker_stat: String, tint: Color) -> void:
 	f.back.visible = false
+	f.dot.visible = false # _show_selected_card re-arms it when a stat is chosen
 	f.root.modulate = tint
 	f.photo.texture = _card_texture(card)
 	f.name_label.text = str(card.get("name", "?"))
@@ -510,7 +534,9 @@ func _frame_show_card(f: Dictionary, card: Dictionary, marker_stat: String, tint
 		var s: Dictionary = stats[i]
 		var key := str(s["key"])
 		c.visible = true
-		c.text = "%s%s\n%s %s" % ["▶ " if key == marker_stat else "", str(s["label"]),
+		# Marker sits on the short value line — prefixing the label line can
+		# push it past the clip width on the wordier stats.
+		c.text = "%s\n%s%s %s" % [str(s["label"]), "▶ " if key == marker_stat else "",
 				str(card.get("stats", {}).get(key)), "▲" if bool(s["higher_wins"]) else "▼"]
 		if c is Button:
 			c.disabled = true
@@ -546,9 +572,9 @@ func _on_hand_selected(i: int) -> void:
 
 
 ## My frame always shows the currently selected hand card (except during
-## the reveal, when it shows the card I actually fought with). As picker
-## in the pick phase the four stat panels are the commit action; as
-## responder in the respond phase the PLAY button is.
+## the reveal, when it shows the card I actually fought with). PLAY is the
+## commit for both roles: as picker it stays disabled until a stat panel
+## has been tapped to arm it, as responder the card alone is the answer.
 func _show_selected_card() -> void:
 	if my_hand.is_empty():
 		if phase != "reveal":
@@ -557,13 +583,19 @@ func _show_selected_card() -> void:
 		return
 	selected_idx = clampi(selected_idx, 0, my_hand.size() - 1)
 	var card: Dictionary = my_hand[selected_idx]
-	_frame_show_card(mine, card, "", Color.WHITE)
+	_frame_show_card(mine, card, selected_stat if i_am_picker else "", Color.WHITE)
 	var can_lead := phase == "pick" and i_am_picker and not have_committed
 	for c in mine.stat_controls:
 		if c is Button:
 			c.disabled = not can_lead
-	play_btn.visible = phase == "respond" and not i_am_picker
-	play_btn.disabled = have_committed
+	if i_am_picker and phase == "pick" and selected_stat != "":
+		_arm_dot(mine, selected_stat)
+	if phase == "pick" and i_am_picker:
+		play_btn.visible = true
+		play_btn.disabled = have_committed or selected_stat == ""
+	else:
+		play_btn.visible = phase == "respond" and not i_am_picker
+		play_btn.disabled = have_committed
 
 
 ## Deck art lookup: use the real image if it's been added to the project
@@ -577,9 +609,23 @@ func _card_texture(card: Dictionary) -> Texture2D:
 	return CARD_PLACEHOLDER
 
 
+## Tapping a stat only arms it (▶ marker + PLAY lights up); the commit is
+## the PLAY button, so a fat-fingered stat tap can't throw the round.
 func _on_stat_pressed(i: int) -> void:
-	if i < stats.size():
-		_commit_lead(str(stats[i]["key"]))
+	if phase != "pick" or not i_am_picker or have_committed or i >= stats.size():
+		return
+	selected_stat = str(stats[i]["key"])
+	_show_selected_card()
+	_set_status("Fighting on %s — tap PLAY THIS CARD to commit."
+			% str(stats[i]["label"]))
+
+
+func _on_play_pressed() -> void:
+	if phase == "pick":
+		if selected_stat != "":
+			_commit_lead(selected_stat)
+	else:
+		_commit_response()
 
 
 func _refresh_scores() -> void:
@@ -657,3 +703,45 @@ func _on_leave() -> void:
 	if local_game == null:
 		Net.close()
 	UI.change_scene(self, "res://scenes/landing.tscn")
+
+
+## The armed-stat indicator: a comet dot slowly circling a stat panel.
+## Movement reads "this stat is live" at a glance without covering the
+## artwork the way a focus square would — cyan on my card (my pick), amber
+## on the table card (the stat to beat). Full-card overlay, mouse-ignored;
+## `orbit` is the panel rect as fractions of the card (a STAT_RECTS entry).
+class SelectionDot extends Control:
+	const LAPS_PER_SEC := 0.35
+	const TRAIL := 10 # ghost dots behind the head, fading out
+	const TRAIL_SPACING := 0.014 # laps between ghosts
+	var color := Color(0.45, 1.0, 1.0) # circuit cyan
+	var orbit := Rect2()
+	var t := 0.0
+
+	func _process(delta: float) -> void:
+		if not visible:
+			return
+		t = fposmod(t + delta * LAPS_PER_SEC, 1.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(orbit.position * size, orbit.size * size)
+		for k in TRAIL:
+			var fade := 1.0 - k / float(TRAIL)
+			var p := _perimeter_point(r, fposmod(t - k * TRAIL_SPACING, 1.0))
+			draw_circle(p, 4.0 * (0.4 + 0.6 * fade), Color(color, fade))
+
+	## Maps progress [0..1) to a point on the rect's border, clockwise
+	## from the top-left corner.
+	static func _perimeter_point(r: Rect2, along: float) -> Vector2:
+		var d := along * 2.0 * (r.size.x + r.size.y)
+		if d < r.size.x:
+			return r.position + Vector2(d, 0)
+		d -= r.size.x
+		if d < r.size.y:
+			return r.position + Vector2(r.size.x, d)
+		d -= r.size.y
+		if d < r.size.x:
+			return r.position + Vector2(r.size.x - d, r.size.y)
+		d -= r.size.x
+		return r.position + Vector2(0, r.size.y - d)
