@@ -13,3 +13,5 @@ server/data/
 server/config.dev.js
 server/config.qa.js
 server/config.prod.js
+
+.gitignore

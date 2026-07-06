@@ -3,18 +3,36 @@ extends Control
 ## online games stream messages from Net, bot games from a LocalGame node
 ## emitting the identical messages — one code path renders both.
 ##
-## Card-choice rules: every round the picker leads ANY card from their
-## hand face up + names the stat; everyone else sees it and answers with
-## any card from their own hand (dump a loser, spend the cheapest winner,
-## or force a tie). So the UI is built around a hand strip: tap a card
-## below to inspect it in the big panel; as picker you commit by tapping
-## a stat, as responder by tapping PLAY.
-##
-## Portrait 480x800 (same dimensions as i-know-flags).
+## Layout (portrait 480x800, landscape cards stacked): opponent/table card
+## on top, your card right below it, both drawn with the real card
+## artwork. The top slot shows the card back until something is face up —
+## the picker's lead during the respond phase, then the round's telling
+## card at the reveal (in 1v1 simply your opponent's card). Your slot
+## always shows the hand card you have selected in the strip at the
+## bottom; as picker you commit by tapping a stat panel, as responder by
+## tapping PLAY.
 
 const WIN_COLOR := Color(0.55, 1.0, 0.55)
 const LOSE_COLOR := Color(1.0, 0.55, 0.55)
 const TIE_COLOR := Color(1.0, 0.9, 0.5)
+
+const CARD_FRONT := preload("res://assets/design/card_front_template.png")
+const CARD_BACK := preload("res://assets/design/card_back.png")
+const CARD_PLACEHOLDER := preload("res://assets/placeholder.svg")
+
+## Geometry contract of the landscape card front template, as fractions of
+## the card rect (x, y, w, h). FIXED across all games/themes from here on:
+## future designs only change the artwork, the layout stays exactly here.
+## Portrait photo window on the left, name plate top-right, then the stat
+## panels top-left, top-right, bottom-left, bottom-right.
+const PHOTO_RECT := Rect2(0.070, 0.102, 0.343, 0.766)
+const NAME_RECT := Rect2(0.468, 0.106, 0.464, 0.078)
+const STAT_RECTS: Array[Rect2] = [
+	Rect2(0.468, 0.294, 0.217, 0.262),
+	Rect2(0.720, 0.294, 0.212, 0.262),
+	Rect2(0.468, 0.603, 0.217, 0.262),
+	Rect2(0.720, 0.603, 0.212, 0.262),
+]
 
 var local_game: LocalGame # null when online
 
@@ -44,18 +62,17 @@ var pick_deadline_ms := 0
 var round_label: Label
 var status_label: Label
 var timer_bar: ProgressBar
-var opp_panels := {} # seat -> {box, name_label, card_label, stats_label}
-var my_name_label: Label
-var my_card_label: Label
+var scores_label: Label
+var table := {} # opponent/table card frame parts (labels)
+var mine := {}  # my card frame parts (buttons)
 var play_btn: Button
 var hand_strip: HBoxContainer
 var hand_buttons: Array = []
-var stat_buttons := {} # stat key -> Button
 var overlay: Control
 var overlay_title: Label
 var overlay_body: Label
 var gp_row: HBoxContainer
-var gp_buttons: Array = []
+var gp_buttons: Array = [] # TextureButtons showing the card back
 var overlay_back_btn: Button
 
 
@@ -104,7 +121,9 @@ func _on_message(msg: Dictionary) -> void:
 			scores = []
 			for p in players:
 				scores.append(0)
-			_build_table()
+			_refresh_scores()
+			_refresh_hand()
+			_show_selected_card()
 			_set_status("Dealing from the shared deck...")
 		"round_start":
 			round_no = int(msg.get("round", 1))
@@ -115,8 +134,8 @@ func _on_message(msg: Dictionary) -> void:
 			_on_picker_played(msg)
 		"responded":
 			var seat := int(msg.get("seat", -1))
-			if seat != you and seat != lead_seat and opp_panels.has(seat):
-				opp_panels[seat].stats_label.text = "card locked in"
+			if seat != you and seat != lead_seat:
+				_set_status("%s locked a card in..." % _name_of(seat))
 		"round_result":
 			_show_round_result(msg)
 		"gp_start":
@@ -150,8 +169,8 @@ func _start_round(ends_in: int) -> void:
 	lead_stat = ""
 	selected_idx = clampi(selected_idx, 0, maxi(0, my_hand.size() - 1))
 	round_label.text = "ROUND %d/%d" % [round_no, total_rounds]
-	for seat in opp_panels:
-		_reset_opp_panel(seat)
+	_frame_show_back(table)
+	mine.root.modulate = Color.WHITE
 	_refresh_scores()
 	_refresh_hand()
 	_show_selected_card()
@@ -170,8 +189,7 @@ func _on_picker_played(msg: Dictionary) -> void:
 	if lead_seat == you:
 		_set_status("Waiting for the other player(s) to answer...")
 	else:
-		if opp_panels.has(lead_seat):
-			_opp_show_card(lead_seat, lead_card, lead_stat, true)
+		_frame_show_card(table, lead_card, lead_stat, Color.WHITE)
 		var def := _stat_def(lead_stat)
 		_set_status("Beat %s: %s! Tap a card below — win it, tie it, or dump a weak one."
 				% [str(def.get("label", lead_stat)), str(lead_card.get("stats", {}).get(lead_stat))])
@@ -208,25 +226,41 @@ func _commit_response() -> void:
 func _show_round_result(msg: Dictionary) -> void:
 	phase = "reveal"
 	pick_deadline_ms = 0
-	timer_bar.visible = false
+	timer_bar.modulate.a = 0.0
 	var stat_key := str(msg.get("stat", ""))
 	var winner := int(msg.get("winner", -1))
 	scores = msg.get("scores", scores)
 	_refresh_scores()
 	var stat_def := _stat_def(stat_key)
-	for entry in msg.get("cards", []):
-		var seat := int(entry.get("seat", -1))
-		var card: Dictionary = entry.get("card", {})
-		if seat == you:
-			# Drop the card that actually got played (mine or auto-played).
-			my_hand = my_hand.filter(func(c): return str(c.get("id", "")) != str(card.get("id", "")))
-			selected_idx = 0
-			_flash_my_panel(winner)
-		else:
-			_opp_show_card(seat, card, stat_key, false)
-			opp_panels[seat].box.modulate = WIN_COLOR if seat == winner else (TIE_COLOR if winner == -1 else Color.WHITE)
+	var cards: Array = msg.get("cards", [])
+	var my_card: Dictionary = {}
+	for entry in cards:
+		if int(entry.get("seat", -1)) == you:
+			my_card = entry.get("card", {})
+	# Drop the card that actually got played (mine or auto-played for me).
+	my_hand = my_hand.filter(func(c): return str(c.get("id", "")) != str(my_card.get("id", "")))
+	selected_idx = 0
+	# My slot: the card I fought with, tinted by how it went for me.
+	_frame_show_card(mine, my_card, stat_key,
+			WIN_COLOR if winner == you else (TIE_COLOR if winner == -1 else LOSE_COLOR))
+	# Table slot: the round's telling opponent card — the winner's when an
+	# opponent won, otherwise the lead (or the first opponent card in the
+	# rare case I led a tied round).
+	var show_seat := -1
+	if winner >= 0 and winner != you:
+		show_seat = winner
+	elif lead_seat != you and lead_seat >= 0:
+		show_seat = lead_seat
+	else:
+		for entry in cards:
+			if int(entry.get("seat", -1)) != you:
+				show_seat = int(entry.get("seat", -1))
+				break
+	for entry in cards:
+		if int(entry.get("seat", -1)) == show_seat:
+			_frame_show_card(table, entry.get("card", {}), stat_key,
+					WIN_COLOR if show_seat == winner else (TIE_COLOR if winner == -1 else LOSE_COLOR))
 	_refresh_hand()
-	_show_selected_card()
 	if winner == -1:
 		_set_status("Tie on %s — nobody scores, cards discarded. %s leads again."
 				% [str(stat_def.get("label", stat_key)), _name_of(int(msg.get("next_picker", picker)))])
@@ -246,22 +280,22 @@ func _show_gp_start(msg: Dictionary) -> void:
 	var names := []
 	for seat in contenders:
 		names.append(_name_of(seat))
-	var mine := contenders.has(you)
+	var involves_me := contenders.has(you)
 	_open_overlay("GOLDEN POINT!", "", false)
-	gp_row.visible = mine
-	if mine:
+	gp_row.visible = involves_me
+	if involves_me:
 		overlay_body.text = "%s — tied!\nPick a face-down card. A random stat decides everything." % " vs ".join(names)
 		for b in gp_buttons:
 			b.disabled = false
-			b.text = "?"
+			b.modulate = Color.WHITE
 	else:
 		overlay_body.text = "%s face off for the win..." % " vs ".join(names)
 
 
 func _gp_pick(index: int) -> void:
-	for b in gp_buttons:
-		b.disabled = true
-	gp_buttons[index].text = "PICKED"
+	for i in gp_buttons.size():
+		gp_buttons[i].disabled = true
+		gp_buttons[i].modulate = Color(0.6, 1.0, 1.0) if i == index else Color(1, 1, 1, 0.35)
 	if local_game != null:
 		local_game.gp_pick(index)
 	else:
@@ -330,47 +364,28 @@ func _build_ui() -> void:
 	timer_bar = ProgressBar.new()
 	timer_bar.custom_minimum_size = Vector2(0, 10)
 	timer_bar.show_percentage = false
-	timer_bar.visible = false
+	timer_bar.modulate.a = 0.0 # kept in the layout so phases don't reflow
 	col.add_child(timer_bar)
 
-	# Opponents strip; panels get filled once game_start arrives.
-	var opp_strip := HBoxContainer.new()
-	opp_strip.name = "OppStrip"
-	opp_strip.alignment = BoxContainer.ALIGNMENT_CENTER
-	opp_strip.add_theme_constant_override("separation", 8)
-	opp_strip.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(opp_strip)
+	scores_label = UI.label(col, "", 14)
+	scores_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	# My selected card: art is the hero — name strip, big image, card name,
-	# stats in a 2x2 grid, PLAY underneath for the respond phase.
-	var mine_center := CenterContainer.new()
-	col.add_child(mine_center)
-	var mine := PanelContainer.new()
-	mine.name = "MyPanel"
-	mine.custom_minimum_size = Vector2(440, 0)
-	mine_center.add_child(mine)
-	var mine_col := VBoxContainer.new()
-	mine_col.add_theme_constant_override("separation", 6)
-	mine.add_child(mine_col)
-	my_name_label = UI.label(mine_col, "", 15)
-	my_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var art := TextureRect.new()
-	art.texture = load("res://assets/placeholder.svg")
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.custom_minimum_size = Vector2(0, 200)
-	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mine_col.add_child(art)
-	my_card_label = UI.label(mine_col, "", 20)
-	my_card_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var stats_grid := GridContainer.new()
-	stats_grid.name = "StatsGrid"
-	stats_grid.columns = 2
-	stats_grid.add_theme_constant_override("h_separation", 8)
-	stats_grid.add_theme_constant_override("v_separation", 8)
-	mine_col.add_child(stats_grid)
-	play_btn = UI.button(mine_col, "PLAY THIS CARD", _commit_response, 18)
+	# The two stacked landscape cards: opponent/table on top, mine below.
+	table = _make_card_frame(col, false)
+	mine = _make_card_frame(col, true)
+
+	# Reserved-height action bar so PLAY appearing/vanishing between phases
+	# doesn't reflow (and resize) the cards above it.
+	var action := Control.new()
+	action.custom_minimum_size = Vector2(0, 48)
+	col.add_child(action)
+	play_btn = Button.new()
+	play_btn.text = "PLAY THIS CARD"
+	play_btn.add_theme_font_size_override("font_size", 18)
+	play_btn.pressed.connect(_commit_response)
+	play_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	play_btn.visible = false
+	action.add_child(play_btn)
 
 	# Hand strip: the remaining cards, tap to inspect/select.
 	hand_strip = HBoxContainer.new()
@@ -403,58 +418,102 @@ func _build_ui() -> void:
 	gp_row = UI.row(overlay_col, 14)
 	gp_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in 3:
-		var b := UI.button(gp_row, "?", _gp_pick.bind(i), 30)
-		b.custom_minimum_size = Vector2(100, 140)
+		var b := TextureButton.new()
+		b.texture_normal = CARD_BACK
+		b.ignore_texture_size = true
+		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		b.custom_minimum_size = Vector2(124, 84)
+		b.pressed.connect(_gp_pick.bind(i))
+		gp_row.add_child(b)
 		gp_buttons.append(b)
 	overlay_back_btn = UI.button(overlay_col, "BACK TO MENU", _on_leave, 20)
 
 
-func _build_table() -> void:
-	var opp_strip: HBoxContainer = _find(self, "OppStrip")
-	for child in opp_strip.get_children():
-		child.queue_free()
-	opp_panels = {}
-	for seat in players.size():
-		if seat == you:
+## Builds one landscape card widget: the front template with overlays
+## anchored to the template's fixed geometry, plus a card-back cover for
+## the face-down state. interactive=true makes the stat panels buttons
+## (my card); false makes them labels (the opponent/table card).
+func _make_card_frame(parent: Node, interactive: bool) -> Dictionary:
+	var arc := AspectRatioContainer.new()
+	arc.ratio = CARD_FRONT.get_width() / float(CARD_FRONT.get_height())
+	arc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(arc)
+	var root := Control.new()
+	arc.add_child(root)
+	var frame_tex := TextureRect.new()
+	frame_tex.texture = CARD_FRONT
+	frame_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(frame_tex)
+	var photo := TextureRect.new()
+	photo.texture = CARD_PLACEHOLDER
+	photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	root.add_child(photo)
+	_anchor(photo, PHOTO_RECT)
+	var name_label := Label.new()
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_label.clip_text = true
+	name_label.add_theme_font_size_override("font_size", 13)
+	name_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	name_label.add_theme_constant_override("outline_size", 6)
+	root.add_child(name_label)
+	_anchor(name_label, NAME_RECT)
+	var stat_controls: Array = []
+	for i in 4:
+		var c: Control
+		if interactive:
+			var b := Button.new()
+			b.flat = true # the template's panels ARE the button visuals
+			b.add_theme_font_size_override("font_size", 11)
+			b.add_theme_color_override("font_outline_color", Color.BLACK)
+			b.add_theme_constant_override("outline_size", 5)
+			b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.55))
+			b.pressed.connect(_on_stat_pressed.bind(i))
+			c = b
+		else:
+			var l := Label.new()
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			l.add_theme_font_size_override("font_size", 11)
+			l.add_theme_color_override("font_outline_color", Color.BLACK)
+			l.add_theme_constant_override("outline_size", 5)
+			c = l
+		root.add_child(c)
+		_anchor(c, STAT_RECTS[i])
+		stat_controls.append(c)
+	var back := TextureRect.new()
+	back.texture = CARD_BACK
+	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(back)
+	return {"root": root, "photo": photo, "name_label": name_label, "stat_controls": stat_controls, "back": back}
+
+
+func _frame_show_back(f: Dictionary) -> void:
+	f.back.visible = true
+	f.root.modulate = Color.WHITE
+
+
+## Face-up card in a frame; the fought stat (if any) gets a ▶ marker.
+func _frame_show_card(f: Dictionary, card: Dictionary, marker_stat: String, tint: Color) -> void:
+	f.back.visible = false
+	f.root.modulate = tint
+	f.photo.texture = _card_texture(card)
+	f.name_label.text = str(card.get("name", "?"))
+	for i in f.stat_controls.size():
+		var c = f.stat_controls[i] # Button or Label; duck-typed for .text
+		if i >= stats.size():
+			c.visible = false
 			continue
-		# Three of these must fit the 480-wide portrait viewport in a 4p game.
-		var box := PanelContainer.new()
-		box.custom_minimum_size = Vector2(144, 0)
-		opp_strip.add_child(box)
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 4)
-		box.add_child(v)
-		var name_label := UI.label(v, "", 14)
-		var card_label := UI.label(v, "", 15)
-		card_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var stats_label := UI.label(v, "", 12)
-		opp_panels[seat] = {"box": box, "name_label": name_label, "card_label": card_label, "stats_label": stats_label}
-		_reset_opp_panel(seat)
-	_refresh_scores()
-	_refresh_hand()
-	_show_selected_card()
-
-
-func _reset_opp_panel(seat: int) -> void:
-	var p: Dictionary = opp_panels[seat]
-	p.box.modulate = Color.WHITE
-	p.card_label.text = "[ TOP-IT ]"
-	p.stats_label.text = "face down"
-
-
-## Renders a face-up card in an opponent panel; the fought stat gets a
-## marker. Used for the picker's lead and again at the reveal.
-func _opp_show_card(seat: int, card: Dictionary, stat_key: String, is_lead: bool) -> void:
-	var p: Dictionary = opp_panels[seat]
-	p.card_label.text = str(card.get("name", "?"))
-	var lines := []
-	if is_lead:
-		lines.append("LEADS WITH:")
-	for s in stats:
+		var s: Dictionary = stats[i]
 		var key := str(s["key"])
-		var mark := "▶ " if key == stat_key else "   "
-		lines.append("%s%s: %s" % [mark, str(s["label"]), str(card.get("stats", {}).get(key))])
-	p.stats_label.text = "\n".join(lines)
+		c.visible = true
+		c.text = "%s%s\n%s %s" % ["▶ " if key == marker_stat else "", str(s["label"]),
+				str(card.get("stats", {}).get(key)), "▲" if bool(s["higher_wins"]) else "▼"]
+		if c is Button:
+			c.disabled = true
 
 
 func _refresh_hand() -> void:
@@ -475,7 +534,7 @@ func _refresh_hand() -> void:
 
 
 func _on_hand_selected(i: int) -> void:
-	if have_committed:
+	if have_committed or phase == "reveal":
 		# Choice is locked for this round; keep the strip in sync.
 		for j in hand_buttons.size():
 			hand_buttons[j].button_pressed = (j == selected_idx)
@@ -486,60 +545,60 @@ func _on_hand_selected(i: int) -> void:
 	_show_selected_card()
 
 
-## The big panel always shows the currently selected hand card. As picker
-## in the pick phase the stat buttons are the commit action; as responder
-## in the respond phase the PLAY button is.
+## My frame always shows the currently selected hand card (except during
+## the reveal, when it shows the card I actually fought with). As picker
+## in the pick phase the four stat panels are the commit action; as
+## responder in the respond phase the PLAY button is.
 func _show_selected_card() -> void:
-	var stats_grid: GridContainer = _find(self, "StatsGrid")
-	for child in stats_grid.get_children():
-		child.queue_free()
-	stat_buttons = {}
 	if my_hand.is_empty():
-		my_card_label.text = "—"
+		if phase != "reveal":
+			_frame_show_back(mine)
 		play_btn.visible = false
 		return
 	selected_idx = clampi(selected_idx, 0, my_hand.size() - 1)
 	var card: Dictionary = my_hand[selected_idx]
-	my_card_label.text = str(card.get("name", "?"))
+	_frame_show_card(mine, card, "", Color.WHITE)
 	var can_lead := phase == "pick" and i_am_picker and not have_committed
-	for s in stats:
-		var key := str(s["key"])
-		var b := Button.new()
-		b.text = "%s\n%s %s" % [str(s["label"]), str(card.get("stats", {}).get(key)),
-				"▲" if bool(s["higher_wins"]) else "▼"]
-		b.custom_minimum_size = Vector2(208, 56)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 15)
-		b.disabled = not can_lead
-		b.pressed.connect(_commit_lead.bind(key))
-		stats_grid.add_child(b)
-		stat_buttons[key] = b
+	for c in mine.stat_controls:
+		if c is Button:
+			c.disabled = not can_lead
 	play_btn.visible = phase == "respond" and not i_am_picker
 	play_btn.disabled = have_committed
 
 
-func _flash_my_panel(winner: int) -> void:
-	var mine: PanelContainer = _find(self, "MyPanel")
-	mine.modulate = WIN_COLOR if winner == you else (TIE_COLOR if winner == -1 else LOSE_COLOR)
-	get_tree().create_timer(2.0).timeout.connect(func() -> void:
-		if is_instance_valid(mine):
-			mine.modulate = Color.WHITE)
+## Deck art lookup: use the real image if it's been added to the project
+## (assets/cards/<image>), otherwise the placeholder. Lets the user drop
+## in car photos later without touching code.
+func _card_texture(card: Dictionary) -> Texture2D:
+	var image := str(card.get("image", ""))
+	var path := "res://assets/cards/" + image
+	if image != "" and image != "placeholder.svg" and ResourceLoader.exists(path):
+		return load(path)
+	return CARD_PLACEHOLDER
+
+
+func _on_stat_pressed(i: int) -> void:
+	if i < stats.size():
+		_commit_lead(str(stats[i]["key"]))
 
 
 func _refresh_scores() -> void:
-	my_name_label.text = "%s (you) — %d" % [_name_of(you), int(scores[you]) if you < scores.size() else 0]
-	for seat in opp_panels:
-		opp_panels[seat].name_label.text = "%s — %d" % [_name_of(seat), int(scores[seat])]
+	var parts := []
+	for i in players.size():
+		var lead_mark := "▶ " if i == picker else ""
+		var who := _name_of(i) + (" (you)" if i == you else "")
+		parts.append("%s%s: %d" % [lead_mark, who, int(scores[i]) if i < scores.size() else 0])
+	scores_label.text = "   ".join(parts)
 
 
 func _arm_timer(ends_in: int) -> void:
 	if ends_in > 0:
 		timer_bar.max_value = ends_in
 		timer_bar.value = ends_in
-		timer_bar.visible = true
+		timer_bar.modulate.a = 1.0
 		pick_deadline_ms = Time.get_ticks_msec() + ends_in * 1000
 	else:
-		timer_bar.visible = false
+		timer_bar.modulate.a = 0.0
 		pick_deadline_ms = 0
 
 
@@ -581,8 +640,17 @@ static func _short_name(full: String) -> String:
 	return " ".join(parts)
 
 
-func _find(node: Node, node_name: String) -> Node:
-	return node.find_child(node_name, true, false)
+## Pins a control to a fractional rect of its parent (the card frame),
+## so the overlays scale with whatever size the card renders at.
+static func _anchor(c: Control, r: Rect2) -> void:
+	c.anchor_left = r.position.x
+	c.anchor_top = r.position.y
+	c.anchor_right = r.position.x + r.size.x
+	c.anchor_bottom = r.position.y + r.size.y
+	c.offset_left = 0
+	c.offset_top = 0
+	c.offset_right = 0
+	c.offset_bottom = 0
 
 
 func _on_leave() -> void:
