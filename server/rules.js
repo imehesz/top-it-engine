@@ -9,9 +9,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 // Deck v2 schema: stat definitions live on the deck (key/label/higher_wins),
-// cards carry only { statKey: number } values.
+// cards carry only { statKey: number } values. Each deck is one folder:
+// <deckDir>/<deckId>/<deckId>.json, with card art in a cards/ sibling
+// (art is client-only; the server never reads it).
 function loadDeck(deckDir, deckId) {
-  const file = path.join(deckDir, `${deckId}.json`);
+  const file = path.join(deckDir, deckId, `${deckId}.json`);
   const deck = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!Array.isArray(deck.stats) || deck.stats.length === 0) throw new Error(`${deckId}: no stats`);
   if (!Array.isArray(deck.cards) || deck.cards.length < 8) throw new Error(`${deckId}: not enough cards`);

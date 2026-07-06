@@ -4,6 +4,7 @@
   "images": {
     "splash": "splash.png",
     "background": "background.png",
+    "header": "header.png",
     "card_front": "card_front.png",
     "card_back": "card_back.png"
   },

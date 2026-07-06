@@ -38,4 +38,10 @@ func _go() -> void:
 	if _done:
 		return
 	_done = true
+	# Mobile browsers keep audio locked until a user gesture. When the
+	# splash is dismissed by tap this call runs inside that gesture, so
+	# the music (re)starts reliably on iOS/Android Safari/Chrome; it's a
+	# no-op when the music is already audible (desktop, or timer skip
+	# after the context was unlocked earlier).
+	AudioManager.play_music()
 	UI.change_scene(self, "res://scenes/landing.tscn")

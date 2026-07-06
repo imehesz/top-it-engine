@@ -38,7 +38,7 @@ const base = {
     // ../decks (inside the Godot project, bundled into exports). Deploy
     // scripts must ship that folder next to server/, or override deckDir.
     deckDir: `${__dirname}/../decks`,
-    deckId: "modern-classics", // deck every match uses, for now
+    deckId: "modern-classics-1990-2010", // deck every match uses, for now
     handSize: 7,
     maxPlayers: 4,
     pickSeconds: 10,    // stat pick budget -> ~90s for a 7-round 1v1

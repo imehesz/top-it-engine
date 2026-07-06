@@ -621,12 +621,12 @@ func _show_selected_card() -> void:
 		play_btn.disabled = have_committed
 
 
-## Deck art lookup: use the real image if it's been added to the project
-## (assets/cards/<image>), otherwise the placeholder. Lets the user drop
-## in car photos later without touching code.
+## Deck art lookup: use the real image if it's been added to the deck's
+## folder (decks/<deck_id>/cards/<image>), otherwise the placeholder.
+## Lets the user drop in car photos later without touching code.
 func _card_texture(card: Dictionary) -> Texture2D:
 	var image := str(card.get("image", ""))
-	var path := "res://assets/cards/" + image
+	var path := Decks.card_art_path(image)
 	if image != "" and image != "placeholder.svg" and ResourceLoader.exists(path):
 		return load(path)
 	return CARD_PLACEHOLDER

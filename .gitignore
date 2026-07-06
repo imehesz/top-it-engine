@@ -15,3 +15,7 @@ server/config.qa.js
 server/config.prod.js
 
 .gitignore
+
+# editor swap/junk
+*.swp
+*:Zone.Identifier

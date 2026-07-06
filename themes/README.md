@@ -16,6 +16,9 @@ paths also work — `user://` themes load without rebuilding the game).
   "images": {
     "splash": "splash.png",          // shown at launch (tap or 2.5s to skip)
     "background": "background.png",  // behind every scene, aspect-cover
+    "header": "header.png",          // landing-page logo banner (replaces the
+                                     // TOP-IT title text; transparent PNG
+                                     // with soft edges blends best)
     "card_front": "card_front.png",  // landscape card template
     "card_back": "card_back.png"
   },
