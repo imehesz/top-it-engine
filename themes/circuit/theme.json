@@ -1,0 +1,51 @@
+{
+  "id": "circuit",
+  "name": "Circuit",
+  "images": {
+    "splash": "splash.png",
+    "background": "background.png",
+    "card_front": "card_front.png",
+    "card_back": "card_back.png"
+  },
+  "buttons": {
+    "play": "buttons/play.png",
+    "leaderboard": "buttons/leaderboard.png",
+    "settings": "buttons/settings.png",
+    "about": "buttons/about.png",
+    "back": "buttons/back.png",
+    "start_game": "buttons/start_game.png",
+    "sign_in": "buttons/sign_in.png",
+    "vs_computer": "buttons/vs_computer.png",
+    "arena": "buttons/arena.png",
+    "host": "buttons/host.png",
+    "join": "buttons/join.png",
+    "add_ai": "buttons/add_ai.png",
+    "remove_ai": "buttons/remove_ai.png",
+    "leave": "buttons/leave.png",
+    "play_card": "buttons/play_card.png",
+    "back_to_menu": "buttons/back_to_menu.png",
+    "bracket_2": "buttons/bracket_2.png",
+    "bracket_3": "buttons/bracket_3.png",
+    "bracket_4": "buttons/bracket_4.png",
+    "prev": "buttons/prev.png",
+    "next": "buttons/next.png"
+  },
+  "colors": {
+    "win": "#8cff8c",
+    "lose": "#ff8c8c",
+    "tie": "#ffe680",
+    "pick_dot": "#73ffff",
+    "beat_dot": "#ffa633"
+  },
+  "audio": {
+    "music": "audio/music.ogg",
+    "sfx": {
+      "tap": "audio/tap.mp3",
+      "play_card": "audio/play_card.mp3",
+      "win": "audio/win.mp3",
+      "lose": "audio/lose.mp3",
+      "tie": "audio/tie.mp3",
+      "game_over": "audio/game_over.mp3"
+    }
+  }
+}

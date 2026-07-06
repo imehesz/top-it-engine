@@ -12,6 +12,8 @@ extends Control
 ## bottom; everyone commits with the PLAY button — the picker after also
 ## tapping the stat panel to fight on (so a stray tap can't play a card).
 
+## Fallbacks for when the theme doesn't provide the equivalent entry —
+## the working values come from Skin (see _ready).
 const WIN_COLOR := Color(0.55, 1.0, 0.55)
 const LOSE_COLOR := Color(1.0, 0.55, 0.55)
 const TIE_COLOR := Color(1.0, 0.9, 0.5)
@@ -19,6 +21,12 @@ const TIE_COLOR := Color(1.0, 0.9, 0.5)
 const CARD_FRONT := preload("res://assets/design/card_front_template.png")
 const CARD_BACK := preload("res://assets/design/card_back.png")
 const CARD_PLACEHOLDER := preload("res://assets/placeholder.svg")
+
+var card_front: Texture2D = CARD_FRONT
+var card_back: Texture2D = CARD_BACK
+var win_color := WIN_COLOR
+var lose_color := LOSE_COLOR
+var tie_color := TIE_COLOR
 
 ## Geometry contract of the landscape card front template, as fractions of
 ## the card rect (x, y, w, h). FIXED across all games/themes from here on:
@@ -78,6 +86,13 @@ var overlay_back_btn: Button
 
 
 func _ready() -> void:
+	if Skins.tex("card_front") != null:
+		card_front = Skins.tex("card_front")
+	if Skins.tex("card_back") != null:
+		card_back = Skins.tex("card_back")
+	win_color = Skins.color("win", WIN_COLOR)
+	lose_color = Skins.color("lose", LOSE_COLOR)
+	tie_color = Skins.color("tie", TIE_COLOR)
 	_build_ui()
 	if str(Session.game.get("mode", "local")) == "online":
 		Net.message.connect(_on_message)
@@ -202,6 +217,7 @@ func _commit_lead(stat_key: String) -> void:
 	if phase != "pick" or not i_am_picker or have_committed or my_hand.is_empty():
 		return
 	have_committed = true
+	AudioManager.sfx("play_card")
 	var card_id := str(my_hand[selected_idx].get("id", ""))
 	if local_game != null:
 		local_game.play(card_id, stat_key)
@@ -215,6 +231,7 @@ func _commit_response() -> void:
 	if phase != "respond" or i_am_picker or have_committed or my_hand.is_empty():
 		return
 	have_committed = true
+	AudioManager.sfx("play_card")
 	var card_id := str(my_hand[selected_idx].get("id", ""))
 	if local_game != null:
 		local_game.respond(card_id)
@@ -230,6 +247,7 @@ func _show_round_result(msg: Dictionary) -> void:
 	timer_bar.modulate.a = 0.0
 	var stat_key := str(msg.get("stat", ""))
 	var winner := int(msg.get("winner", -1))
+	AudioManager.sfx("win" if winner == you else ("tie" if winner == -1 else "lose"))
 	scores = msg.get("scores", scores)
 	_refresh_scores()
 	var stat_def := _stat_def(stat_key)
@@ -243,7 +261,7 @@ func _show_round_result(msg: Dictionary) -> void:
 	selected_idx = 0
 	# My slot: the card I fought with, tinted by how it went for me.
 	_frame_show_card(mine, my_card, stat_key,
-			WIN_COLOR if winner == you else (TIE_COLOR if winner == -1 else LOSE_COLOR))
+			win_color if winner == you else (tie_color if winner == -1 else lose_color))
 	# Table slot: the round's telling opponent card — the winner's when an
 	# opponent won, otherwise the lead (or the first opponent card in the
 	# rare case I led a tied round).
@@ -260,7 +278,7 @@ func _show_round_result(msg: Dictionary) -> void:
 	for entry in cards:
 		if int(entry.get("seat", -1)) == show_seat:
 			_frame_show_card(table, entry.get("card", {}), stat_key,
-					WIN_COLOR if show_seat == winner else (TIE_COLOR if winner == -1 else LOSE_COLOR))
+					win_color if show_seat == winner else (tie_color if winner == -1 else lose_color))
 	_refresh_hand()
 	if winner == -1:
 		_set_status("Tie on %s — nobody scores, cards discarded. %s leads again."
@@ -294,6 +312,7 @@ func _show_gp_start(msg: Dictionary) -> void:
 
 
 func _gp_pick(index: int) -> void:
+	AudioManager.sfx("play_card")
 	for i in gp_buttons.size():
 		gp_buttons[i].disabled = true
 		gp_buttons[i].modulate = Color(0.6, 1.0, 1.0) if i == index else Color(1, 1, 1, 0.35)
@@ -328,6 +347,7 @@ func _show_gp_result(msg: Dictionary) -> void:
 
 func _show_game_over(msg: Dictionary) -> void:
 	phase = "over"
+	AudioManager.sfx("game_over")
 	var winner := int(msg.get("winner", -1))
 	scores = msg.get("scores", scores)
 	var lines := []
@@ -342,6 +362,7 @@ func _show_game_over(msg: Dictionary) -> void:
 # --- UI construction ---------------------------------------------------------
 
 func _build_ui() -> void:
+	UI.background(self)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
@@ -360,7 +381,7 @@ func _build_ui() -> void:
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UI.button(top, "LEAVE", _on_leave, 14)
+	UI.button(top, "LEAVE", _on_leave, 14, "leave")
 
 	timer_bar = ProgressBar.new()
 	timer_bar.custom_minimum_size = Vector2(0, 10)
@@ -384,6 +405,7 @@ func _build_ui() -> void:
 	play_btn.text = "PLAY THIS CARD"
 	play_btn.add_theme_font_size_override("font_size", 18)
 	play_btn.pressed.connect(_on_play_pressed)
+	UI.skin_button(play_btn, "play_card")
 	play_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	play_btn.visible = false
 	action.add_child(play_btn)
@@ -420,14 +442,14 @@ func _build_ui() -> void:
 	gp_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in 3:
 		var b := TextureButton.new()
-		b.texture_normal = CARD_BACK
+		b.texture_normal = card_back
 		b.ignore_texture_size = true
 		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 		b.custom_minimum_size = Vector2(124, 84)
 		b.pressed.connect(_gp_pick.bind(i))
 		gp_row.add_child(b)
 		gp_buttons.append(b)
-	overlay_back_btn = UI.button(overlay_col, "BACK TO MENU", _on_leave, 20)
+	overlay_back_btn = UI.button(overlay_col, "BACK TO MENU", _on_leave, 20, "back_to_menu")
 
 
 ## Builds one landscape card widget: the front template with overlays
@@ -436,13 +458,13 @@ func _build_ui() -> void:
 ## (my card); false makes them labels (the opponent/table card).
 func _make_card_frame(parent: Node, interactive: bool) -> Dictionary:
 	var arc := AspectRatioContainer.new()
-	arc.ratio = CARD_FRONT.get_width() / float(CARD_FRONT.get_height())
+	arc.ratio = card_front.get_width() / float(card_front.get_height())
 	arc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(arc)
 	var root := Control.new()
 	arc.add_child(root)
 	var frame_tex := TextureRect.new()
-	frame_tex.texture = CARD_FRONT
+	frame_tex.texture = card_front
 	frame_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	frame_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(frame_tex)
@@ -490,14 +512,14 @@ func _make_card_frame(parent: Node, interactive: bool) -> Dictionary:
 		_anchor(c, STAT_RECTS[i])
 		stat_controls.append(c)
 	var dot := SelectionDot.new()
-	if not interactive:
-		dot.color = Color(1.0, 0.65, 0.2) # amber: the stat to beat, not my pick
+	dot.color = Skins.color("pick_dot", dot.color) if interactive \
+			else Skins.color("beat_dot", Color(1.0, 0.65, 0.2))
 	dot.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dot.visible = false
 	root.add_child(dot)
 	var back := TextureRect.new()
-	back.texture = CARD_BACK
+	back.texture = card_back
 	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(back)
@@ -566,6 +588,7 @@ func _on_hand_selected(i: int) -> void:
 			hand_buttons[j].button_pressed = (j == selected_idx)
 		return
 	selected_idx = i
+	AudioManager.sfx("tap")
 	for j in hand_buttons.size():
 		hand_buttons[j].button_pressed = (j == i)
 	_show_selected_card()
@@ -615,6 +638,7 @@ func _on_stat_pressed(i: int) -> void:
 	if phase != "pick" or not i_am_picker or have_committed or i >= stats.size():
 		return
 	selected_stat = str(stats[i]["key"])
+	AudioManager.sfx("tap")
 	_show_selected_card()
 	_set_status("Fighting on %s — tap PLAY THIS CARD to commit."
 			% str(stats[i]["label"]))

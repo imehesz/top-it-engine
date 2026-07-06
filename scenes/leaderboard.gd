@@ -25,7 +25,7 @@ func _ready() -> void:
 
 	var tabs := UI.row(col)
 	for b in BRACKETS:
-		var btn := UI.button(tabs, b[1], _on_bracket.bind(int(b[0])), 18)
+		var btn := UI.button(tabs, b[1], _on_bracket.bind(int(b[0])), 18, "bracket_%d" % int(b[0]))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.toggle_mode = true
 		bracket_btns[int(b[0])] = btn
@@ -40,17 +40,17 @@ func _ready() -> void:
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var nav := UI.row(col)
-	prev_btn = UI.button(nav, "< PREV", _on_prev, 18)
+	prev_btn = UI.button(nav, "< PREV", _on_prev, 18, "prev")
 	prev_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_label = UI.label(nav, "page 1", 18)
 	page_label.custom_minimum_size = Vector2(120, 0)
 	page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	next_btn = UI.button(nav, "NEXT >", _on_next, 18)
+	next_btn = UI.button(nav, "NEXT >", _on_next, 18, "next")
 	next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	UI.spacer(col, 6)
-	UI.button(col, "BACK", func() -> void: UI.change_scene(self, "res://scenes/landing.tscn"), 20)
+	UI.button(col, "BACK", func() -> void: UI.change_scene(self, "res://scenes/landing.tscn"), 20, "back")
 
 	http = HTTPRequest.new()
 	add_child(http)

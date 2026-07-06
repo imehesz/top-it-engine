@@ -49,4 +49,4 @@ func _ready() -> void:
 	var ver := UI.label(col, "Top-It v%s — a data-driven card battle engine" % VERSION, 13)
 	ver.modulate = Color(1, 1, 1, 0.5)
 	UI.spacer(col)
-	UI.button(col, "BACK", func() -> void: UI.change_scene(self, "res://scenes/landing.tscn"))
+	UI.button(col, "BACK", func() -> void: UI.change_scene(self, "res://scenes/landing.tscn"), 24, "back")

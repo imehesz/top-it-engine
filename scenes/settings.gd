@@ -25,7 +25,7 @@ func _ready() -> void:
 	name_input.text_submitted.connect(func(_t: String) -> void: _save_name())
 
 	UI.spacer(col, 24)
-	UI.button(col, "BACK", _on_back)
+	UI.button(col, "BACK", _on_back, 24, "back")
 
 
 func _slider(parent: Node, title: String, value: int, setter: Callable) -> void:

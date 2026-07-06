@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Top-It"
-run/main_scene="res://scenes/landing.tscn"
+run/main_scene="res://scenes/splash.tscn"
 config/features=PackedStringArray("4.4")
 
 [autoload]
@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.4")
 SaveManager="*res://scripts/save_manager.gd"
 AudioManager="*res://scripts/audio_manager.gd"
 Decks="*res://scripts/decks.gd"
+Skins="*res://scripts/skins.gd"
 Net="*res://scripts/net.gd"
 
 [display]

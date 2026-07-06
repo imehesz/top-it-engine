@@ -1,12 +1,53 @@
 extends Node
 ## Autoload: routes the three settings sliders onto the AudioServer buses
-## (Master / Music / SFX from default_bus_layout.tres). Any future
-## AudioStreamPlayer just sets its `bus` property and inherits the mix.
-## No audio assets are wired up yet — mechanics first.
+## (Master / Music / SFX from default_bus_layout.tres) and plays the
+## current theme's music and sound effects. Streams come from Skin, so a
+## theme without audio simply stays silent — no special-casing anywhere.
+
+var _music: AudioStreamPlayer
+var _sfx_pool: Array[AudioStreamPlayer] = []
+var _sfx_next := 0
 
 
 func _ready() -> void:
 	apply_volumes()
+	_music = AudioStreamPlayer.new()
+	_music.bus = "Music"
+	add_child(_music)
+	for i in 4: # overlapping effects (tap + reveal etc.) get their own voice
+		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
+		add_child(p)
+		_sfx_pool.append(p)
+
+
+## Starts (or keeps) the theme's looping background music. Safe to call on
+## every scene change; it only restarts when the stream actually changed.
+func play_music() -> void:
+	var stream := Skins.music()
+	if stream == null:
+		_music.stop()
+		_music.stream = null
+		return
+	if _music.stream == stream and _music.playing:
+		return
+	if "loop" in stream: # ogg/mp3 loop flag
+		stream.loop = true
+	elif stream is AudioStreamWAV:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_music.stream = stream
+	_music.play()
+
+
+## Fire-and-forget theme sound effect ("tap", "play_card", "win", ...).
+func sfx(key: String) -> void:
+	var stream := Skins.sfx(key)
+	if stream == null:
+		return
+	var p := _sfx_pool[_sfx_next]
+	_sfx_next = (_sfx_next + 1) % _sfx_pool.size()
+	p.stream = stream
+	p.play()
 
 
 ## Volumes are 0..10 steps (SaveManager persists them between sessions).

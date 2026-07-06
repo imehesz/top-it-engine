@@ -49,12 +49,12 @@ func _ready() -> void:
 	menu_box.add_theme_constant_override("separation", 14)
 	col.add_child(menu_box)
 
-	UI.button(menu_box, "VS COMPUTER", _on_vs_computer)
+	UI.button(menu_box, "VS COMPUTER", _on_vs_computer, 24, "vs_computer")
 	var hint := UI.label(menu_box, "practice vs the bot — not ranked", 13)
 	hint.modulate = Color(1, 1, 1, 0.5)
 	UI.spacer(menu_box, 6)
 
-	arena_btn = UI.button(menu_box, "ARENA  (random 1v1)", _on_arena)
+	arena_btn = UI.button(menu_box, "ARENA  (random 1v1)", _on_arena, 24, "arena")
 
 	my_code = _random_code()
 	var host_row := UI.row(menu_box)
@@ -62,17 +62,17 @@ func _ready() -> void:
 	code_label.custom_minimum_size = Vector2(170, 56)
 	code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	code_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	host_btn = UI.button(host_row, "HOST", _on_host)
+	host_btn = UI.button(host_row, "HOST", _on_host, 24, "host")
 	host_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var join_row := UI.row(menu_box)
 	join_input = UI.input(join_row, "CODE")
 	join_input.max_length = 5
 	join_input.custom_minimum_size = Vector2(170, 56)
-	join_btn = UI.button(join_row, "JOIN", _on_join)
+	join_btn = UI.button(join_row, "JOIN", _on_join, 24, "join")
 	join_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	signin_btn = UI.button(menu_box, "SIGN IN", _on_sign_in, 20)
+	signin_btn = UI.button(menu_box, "SIGN IN", _on_sign_in, 20, "sign_in")
 	signin_btn.visible = false
 
 	# --- lobby (hidden until hosting/joining) --------------------------
@@ -87,11 +87,11 @@ func _ready() -> void:
 	lobby_players.add_theme_constant_override("separation", 6)
 	lobby_box.add_child(lobby_players)
 	var ai_row := UI.row(lobby_box)
-	add_ai_btn = UI.button(ai_row, "+ ADD AI", _on_add_ai, 20)
+	add_ai_btn = UI.button(ai_row, "+ ADD AI", _on_add_ai, 20, "add_ai")
 	add_ai_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	remove_ai_btn = UI.button(ai_row, "- REMOVE AI", _on_remove_ai, 20)
+	remove_ai_btn = UI.button(ai_row, "- REMOVE AI", _on_remove_ai, 20, "remove_ai")
 	remove_ai_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	start_btn = UI.button(lobby_box, "START GAME", _on_start)
+	start_btn = UI.button(lobby_box, "START GAME", _on_start, 24, "start_game")
 
 	# --- shared footer --------------------------------------------------
 	UI.spacer(col)
@@ -99,7 +99,7 @@ func _ready() -> void:
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UI.spacer(col, 6)
-	UI.button(col, "BACK", _on_back, 20)
+	UI.button(col, "BACK", _on_back, 20, "back")
 
 	_refresh_controls()
 	Net.connected.connect(_on_connected)

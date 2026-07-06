@@ -1,6 +1,7 @@
 {
   "deck_id": "modern-classics",
   "deck_name": "Modern Classics 1990-2010",
+  "theme": "circuit",
   "stats": [
     {
       "key": "top_speed",
