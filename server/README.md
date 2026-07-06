@@ -34,17 +34,25 @@ npm test              # rules + 150 simulated matches + disconnect handling
 on 0.0.0.0 for LAN playtests. NODE_ENV=qa / NODE_ENV=production select
 `config.qa.js` / `config.prod.js` (MySQL credentials go there).
 
-## Game rules encoded here (agreed 2026-07-05)
+## Game rules encoded here (agreed 2026-07-05; card-choice variant same day)
 
 - 2–4 players, 7 cards each from one shuffled 50-card deck; hands are
-  ordered stacks — round N plays everyone's card N. 7 rounds total.
-- Round 1 picker is random; afterwards the previous round's winner picks.
-- Tied best value = tied round: nobody scores, cards discarded, same picker.
+  free choice. 7 rounds total, every round has two phases:
+  1. **PICK** — the picker leads ANY card from their hand face up and
+     names the stat (round 1: random seat; afterwards the last winner).
+  2. **RESPOND** — everyone else sees the lead card (all stats visible)
+     and simultaneously, blind to each other, answers with any card from
+     their own hand. Sure loss? Dump your weakest and save the good ones.
+- Tied best value = tied round: nobody scores, all played cards discard,
+  same picker leads again.
 - Most rounds won takes the game. Shared lead → golden point: each tied
   seat gets 3 face-down cards from a fresh shuffle of the FULL deck,
   blind-picks one, a random stat decides; repeats until broken.
-- Pick timeout (10s) and AI seats auto-pick the card's statistically
-  strongest stat; golden-point timeouts pick blind at random.
+- Timeouts (10s per phase) and AI seats: the picker plays its
+  statistically strongest (card, stat); responders play the cheapest
+  winner, else force a tie (denies the picker a point), else dump the
+  weakest card. Golden-point timeouts pick blind at random. A responder
+  holding a single card is auto-played immediately (no choice left).
 - A disconnected player's seat plays on automatically (a rage quit is
   still a recorded loss). When the last human leaves, the match
   fast-forwards and is recorded with `finished = 0`.
@@ -65,7 +73,8 @@ Client → server:
 | `start` | — | host only, ≥2 seats |
 | `cancel` | — | leave queue / lobby |
 | `ready` | — | game scene loaded; round 1 gates on all humans ready (3s fallback) |
-| `pick` | `stat` | current picker only |
+| `play` | `card, stat` | picker leads: card id from hand + stat key |
+| `respond` | `card` | responder answers the face-up lead with a card id |
 | `gp_pick` | `index` | 0–2, golden-point contenders only |
 
 Server → client:
@@ -78,6 +87,8 @@ Server → client:
 | `lobby` | `code, you, players[{name,is_ai,host}], max_players, can_start` |
 | `game_start` | `you, players, stats, hand[7], rounds, pick_seconds, ranked` |
 | `round_start` | `round, picker, scores, ends_in` |
+| `picker_played` | `seat, card, stat, ends_in` — the face-up lead; respond phase starts |
+| `responded` | `seat` — that seat's answer is locked in (card stays hidden) |
 | `round_result` | `round, stat, cards[{seat,card}], winner (-1=tie), scores, next_picker` |
 | `gp_start` | `contenders, scores, pick_seconds` |
 | `gp_picked` | `seat` |

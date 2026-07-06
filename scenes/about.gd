@@ -3,11 +3,13 @@ extends Control
 
 const RULES := """[b]HOW TO PLAY[/b]
 
-Every player gets 7 cards dealt from one shared deck — no two players ever hold the same card. Cards stay in the order they were dealt: each round, everyone's next card is in play.
+Every player gets 7 cards dealt from one shared deck — no two players ever hold the same card.
 
-One player picks a stat (round 1: random player; after that: whoever won the last round). All cards in play compare that stat — best value takes the round. On some stats higher wins, on others lower wins; the card shows which.
+Each round, one player leads: they play ANY card from their hand face up and name the stat to fight on (round 1: random player; after that: whoever won the last round). On some stats higher wins, on others lower wins; the card shows which.
 
-If the best value is shared, the round is a wash: nobody scores, the cards are discarded, and the same player picks again.
+Everyone else sees the lead card and answers with any card from their own hand. Beat it, force a tie, or — if the round is already lost — dump your weakest card and save the good ones.
+
+Best value takes the round. If the best value is shared, the round is a wash: nobody scores, all played cards are discarded, and the same player leads again.
 
 After 7 rounds, most rounds won takes the game.
 

@@ -10,11 +10,15 @@
 
 - **Match shape:** 2–4 players, 7 cards each dealt from ONE shared
   shuffled 50-card deck (no duplicate cards between players). Hands are
-  ordered stacks; round N plays everyone's card N. Game ends after 7
-  rounds, most rounds won wins. Target pace ≈ 90s for 1v1 (10s pick timer).
-- **Picking:** random player picks the stat in round 1; after that the
-  last round's winner picks. Tied round → nobody scores, cards discarded,
-  same picker again.
+  FREE CHOICE (card-choice variant, added 2026-07-05): each round the
+  picker leads any card face up + names the stat; everyone else sees the
+  full lead card and answers simultaneously (blind to each other) with
+  any card from their own hand — so a sure loss can be paid with your
+  weakest card. Game ends after 7 rounds, most rounds won wins. 10s timer
+  per phase (pick and respond).
+- **Picking:** random player leads round 1; after that the last round's
+  winner. Tied round → nobody scores, all played cards discarded, same
+  picker leads again.
 - **Golden point:** tied for the lead after round 7 → all tied players
   face off: 3 face-down cards each from a fresh shuffle of the FULL deck,
   blind-pick one, random stat decides; repeats until the tie breaks.

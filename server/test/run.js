@@ -12,8 +12,8 @@ const deck = rules.loadDeck(config.game.deckDir, config.game.deckId);
 
 // ---- rules.js ---------------------------------------------------------------
 
-function card(values) {
-  return { id: "x", name: "x", stats: values };
+function card(values, id = "x") {
+  return { id, name: id, stats: values };
 }
 
 // higher_wins
@@ -40,7 +40,7 @@ for (const n of [2, 3, 4]) {
   assert.equal(new Set(ids).size, n * 7, `duplicate cards dealt in ${n}p game`);
 }
 
-// AI pick returns a real stat key and prefers the obviously strongest stat
+// AI stat pick returns a real stat key and prefers the obviously strongest
 const statKeys = deck.stats.map((s) => s.key);
 for (const c of deck.cards) assert.ok(statKeys.includes(rules.aiPickStat(c, deck)));
 {
@@ -48,6 +48,30 @@ for (const c of deck.cards) assert.ok(statKeys.includes(rules.aiPickStat(c, deck
   // so the AI must choose it.
   const fastest = deck.cards.reduce((a, b) => (a.stats.zero_to_sixty < b.stats.zero_to_sixty ? a : b));
   assert.equal(rules.aiPickStat(fastest, deck), "zero_to_sixty");
+}
+
+// aiPickerPlay: chooses a card actually in hand and a real stat
+{
+  const hand = deck.cards.slice(0, 7);
+  const { card: c, stat } = rules.aiPickerPlay(hand, deck);
+  assert.ok(hand.includes(c));
+  assert.ok(statKeys.includes(stat));
+}
+
+// aiRespond: cheapest winner > tie > dump weakest
+{
+  const stat = { key: "hp", higher_wins: true };
+  const miniDeck = { stats: [stat], cards: [
+    card({ hp: 100 }, "c100"), card({ hp: 200 }, "c200"),
+    card({ hp: 300 }, "c300"), card({ hp: 400 }, "c400"),
+  ] };
+  const hand = miniDeck.cards;
+  // can win: plays the CHEAPEST winner, not the biggest
+  assert.equal(rules.aiRespond(hand, stat, 250, miniDeck).id, "c300");
+  // cannot win but can tie: forces the tie instead of losing outright
+  assert.equal(rules.aiRespond([hand[0], hand[1]], stat, 200, miniDeck).id, "c200");
+  // hopeless: dumps the weakest card
+  assert.equal(rules.aiRespond([hand[1], hand[2]], stat, 999, miniDeck).id, "c200");
 }
 console.log("rules.js: ok");
 
@@ -62,44 +86,63 @@ function playMatch(numPlayers) {
       seats.push({ name: `AI ${i}`, isAI: true, userId: null, connected: false });
     }
     const log = [];
+    const perSeat = {}; // seat -> messages sent only to that seat
     const m = new Match({
       deck,
       seats,
       game: FAST,
       ranked: false,
-      send: (_seat, msg) => log.push(msg),
+      send: (seat, msg) => (perSeat[seat] = perSeat[seat] || []).push(msg),
       broadcast: (msg) => log.push(msg),
-      onFinish: (result) => resolve({ result, log, match: m }),
+      onFinish: (result) => resolve({ result, log, perSeat }),
     });
     setTimeout(() => reject(new Error(`${numPlayers}p match never finished`)), 10_000);
     m.start();
   });
 }
 
-function checkMatch(numPlayers, { result, log }) {
+function checkMatch(numPlayers, { result, log, perSeat }) {
   const over = log.filter((m) => m.t === "game_over");
   assert.equal(over.length, 1, "exactly one game_over");
   assert.ok(result.winner >= 0 && result.winner < numPlayers, "valid winner seat");
   assert.ok(result.finished, "AI-only match counts as finished");
 
+  const leads = log.filter((m) => m.t === "picker_played");
   const results = log.filter((m) => m.t === "round_result");
+  assert.equal(leads.length, 7, "exactly 7 picker_played");
   assert.equal(results.length, 7, "exactly 7 rounds");
-  for (const r of results) {
-    assert.equal(r.cards.length, numPlayers, "every seat plays a card each round");
+  assert.equal(log.filter((m) => m.t === "responded").length, 7 * (numPlayers - 1),
+    "every non-picker responds every round");
+
+  // Each seat plays exactly the 7 cards it was dealt, one per round.
+  const dealt = {};
+  for (let seat = 0; seat < numPlayers; seat++) {
+    const gs = perSeat[seat].find((m) => m.t === "game_start");
+    dealt[seat] = new Set(gs.hand.map((c) => c.id));
+  }
+  const playedBySeat = {};
+  results.forEach((r, i) => {
+    const lead = leads[i];
     assert.ok(statKeys.includes(r.stat), "picked stat exists");
+    assert.equal(r.cards.length, numPlayers, "every seat plays a card each round");
+    // The lead announced in phase 1 is the card the picker ends up playing.
+    assert.equal(r.cards[lead.seat].card.id, lead.card.id, "lead card matches round_result");
+    assert.equal(r.stat, lead.stat, "lead stat matches round_result");
+    for (const { seat, card: c } of r.cards) {
+      assert.ok(dealt[seat].has(c.id), `seat ${seat} played a card it was dealt`);
+      playedBySeat[seat] = playedBySeat[seat] || new Set();
+      assert.ok(!playedBySeat[seat].has(c.id), "no card played twice");
+      playedBySeat[seat].add(c.id);
+    }
     // Re-resolve independently: the announced winner must match the rules.
     const def = deck.stats.find((s) => s.key === r.stat);
     const expect = rules.resolveRound(r.cards.map((c) => c.card), r.stat, def.higher_wins);
     assert.equal(r.winner, expect, "round winner matches rules.resolveRound");
-  }
+  });
 
   // Scores must equal the non-tied rounds.
   const wonRounds = results.filter((r) => r.winner >= 0).length;
   assert.equal(result.roundsWon.reduce((a, b) => a + b, 0), wonRounds, "scores add up");
-
-  // No duplicate cards anywhere in the 7 main rounds.
-  const played = results.flatMap((r) => r.cards.map((c) => c.card.id));
-  assert.equal(new Set(played).size, numPlayers * 7, "shared deck: no duplicate cards");
 
   // If the lead was shared, a golden-point face-off must have decided it.
   const lead = rules.leaders(result.roundsWon);

@@ -71,25 +71,67 @@ function resolveRound(cards, statKey, higherWins) {
   return tied ? -1 : best;
 }
 
-// AI/timeout pick: raw values aren't comparable across stats (181 mph vs
-// 4998 cc), so "highest value" means highest standing within the deck —
-// the stat where this card beats the largest share of all deck cards.
+// How many deck cards this value beats on one stat — the common currency
+// for all AI decisions (raw values aren't comparable across stats:
+// 181 mph vs 4998 cc).
+function beatsCount(value, stat, deck) {
+  let beats = 0;
+  for (const other of deck.cards) {
+    const theirs = other.stats[stat.key];
+    if (stat.higher_wins ? value > theirs : value < theirs) beats++;
+  }
+  return beats;
+}
+
+// AI/timeout stat pick for a fixed card: its statistically strongest stat.
 function aiPickStat(card, deck) {
   let bestKey = deck.stats[0].key;
   let bestScore = -1;
   for (const s of deck.stats) {
-    const mine = card.stats[s.key];
-    let beats = 0;
-    for (const other of deck.cards) {
-      const theirs = other.stats[s.key];
-      if (s.higher_wins ? mine > theirs : mine < theirs) beats++;
-    }
+    const beats = beatsCount(card.stats[s.key], s, deck);
     if (beats > bestScore) {
       bestScore = beats;
       bestKey = s.key;
     }
   }
   return bestKey;
+}
+
+// Overall card quality: average standing across all stats. Used to decide
+// which card to sacrifice when a round is already lost.
+function cardStrength(card, deck) {
+  let total = 0;
+  for (const s of deck.stats) total += beatsCount(card.stats[s.key], s, deck);
+  return total / deck.stats.length;
+}
+
+// AI/timeout play when leading a round: the (card, stat) pair with the
+// best standing in the deck.
+function aiPickerPlay(hand, deck) {
+  let best = { card: hand[0], stat: deck.stats[0].key, score: -1 };
+  for (const card of hand) {
+    for (const s of deck.stats) {
+      const beats = beatsCount(card.stats[s.key], s, deck);
+      if (beats > best.score) best = { card, stat: s.key, score: beats };
+    }
+  }
+  return { card: best.card, stat: best.stat };
+}
+
+// AI/timeout play when responding to a face-up card: cheapest card that
+// still wins; failing that, force the tie (a tied round scores nobody,
+// which beats handing the picker a point); failing that, dump the
+// weakest card in hand.
+function aiRespond(hand, stat, targetValue, deck) {
+  const winners = hand.filter((c) =>
+    stat.higher_wins ? c.stats[stat.key] > targetValue : c.stats[stat.key] < targetValue);
+  if (winners.length) {
+    return winners.reduce((a, b) =>
+      (stat.higher_wins ? a.stats[stat.key] <= b.stats[stat.key] : a.stats[stat.key] >= b.stats[stat.key]) ? a : b);
+  }
+  const tiers = hand.filter((c) => c.stats[stat.key] === targetValue);
+  const pool = tiers.length ? tiers : hand;
+  return pool.reduce((a, b) => (cardStrength(a, deck) <= cardStrength(b, deck) ? a : b));
 }
 
 // After 7 rounds: seats tied for the most round wins. One leader means an
@@ -99,4 +141,7 @@ function leaders(roundsWon) {
   return roundsWon.reduce((acc, w, seat) => (w === top ? [...acc, seat] : acc), []);
 }
 
-module.exports = { loadDeck, shuffled, dealHands, resolveRound, aiPickStat, leaders };
+module.exports = {
+  loadDeck, shuffled, dealHands, resolveRound, leaders,
+  beatsCount, cardStrength, aiPickStat, aiPickerPlay, aiRespond,
+};

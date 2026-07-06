@@ -1,27 +1,31 @@
 "use strict";
 // One Match = one authoritative game of Top-It. Unlike the i-know-flags
 // relay, this server owns the whole simulation: it deals the shared deck
-// (so no two players ever hold the same card), runs the pick timers,
+// (so no two players ever hold the same card), runs the phase timers,
 // resolves rounds and the golden-point face-off, and only then tells the
 // clients what happened. Clients are pure renderers of these messages.
 //
-// Agreed rules (2026-07-05):
-// - 7 cards each from ONE shuffled deck; 7 rounds; hands are ordered
-//   stacks, round N plays everyone's card N.
-// - Random seat picks the stat in round 1; after that the last round's
-//   winner picks. A tied round scores nothing for anyone and the same
-//   seat picks again.
-// - Most rounds won takes the game. If the lead is shared, the tied seats
-//   face off for the "golden point": each gets 3 face-down cards from a
-//   fresh shuffle of the FULL deck, blind-picks one, a random stat
-//   decides. Repeats until someone wins.
-// - AI seats and timed-out humans pick their card's statistically
-//   strongest stat (rules.aiPickStat); golden-point timeouts pick blind
-//   at random, which is what the choice is anyway.
+// Agreed rules (2026-07-05, card-choice variant 2026-07-05 pm):
+// - 7 cards each from ONE shuffled deck; 7 rounds; hands are free choice.
+// - Each round has two phases:
+//   1. PICK: the picker plays any card from their hand face up and names
+//      the stat (random seat round 1; afterwards the last winner; a tied
+//      round keeps the same picker).
+//   2. RESPOND: everyone else sees that card and simultaneously (blind to
+//      each other) plays any card from their own hand — so a sure loss
+//      can be paid with your weakest card.
+// - Tied best value = tied round: nobody scores, all played cards discard.
+// - Most rounds won takes the game. Shared lead → golden point: 3
+//   face-down cards each from a fresh shuffle of the FULL deck, blind
+//   pick, random stat; repeats until broken.
+// - AI seats and timed-out humans: picker plays their statistically
+//   strongest (card, stat); responders play the cheapest winner, else
+//   force a tie, else dump their weakest card. Golden-point timeouts pick
+//   blind at random, which is what the choice is anyway.
 
 const rules = require("./rules");
 
-const AI_PICK = -1; // sentinel for "not picked yet" in the golden point
+const NO_PICK = -1; // sentinel for "not picked yet" in the golden point
 
 class Match {
   // seats: [{ name, isAI, userId, connected }] — connected maintained here.
@@ -36,19 +40,23 @@ class Match {
     this.broadcast = broadcast;
     this.onFinish = onFinish;
 
-    this.hands = [];
+    this.hands = []; // remaining cards per seat; played cards are removed
     this.round = 1;
     this.picker = 0;
     this.roundsWon = seats.map(() => 0);
-    this.phase = "waiting"; // waiting | pick | reveal | gp_pick | gp_reveal | over
+    this.phase = "waiting"; // waiting | pick | respond | reveal | gp_pick | gp_reveal | over
     this.ready = seats.map((s) => s.isAI); // humans flip via readySeat()
     this.started = false;
     this.aborted = false;
     this.instant = false; // fast-forward mode once every human is gone
 
+    this.playedCard = null; // picker's card this round
+    this.playedStat = null;
+    this.responses = {}; // seat -> card this round
+
     this.contenders = [];
     this.gpCards = {}; // seat -> [3 cards]
-    this.gpPicks = {}; // seat -> index | AI_PICK
+    this.gpPicks = {}; // seat -> index | NO_PICK
 
     this._t = null;
     this._timerFn = null;
@@ -87,11 +95,16 @@ class Match {
     }
   }
 
+  // --- phase 1: the picker leads a card + stat -----------------------------
+
   _startRound() {
     // Round 1 enters from "waiting", later rounds from their reveal pause.
     if (this.phase !== "waiting" && this.phase !== "reveal") return;
     this.started = true;
     this.phase = "pick";
+    this.playedCard = null;
+    this.playedStat = null;
+    this.responses = {};
     this.broadcast({
       t: "round_start",
       round: this.round,
@@ -101,28 +114,96 @@ class Match {
     });
     const p = this.seats[this.picker];
     if (p.isAI || !p.connected) {
-      this._setTimer(() => this._autoPick(), this.cfg.aiDelayMs);
+      this._setTimer(() => this._autoPlay(), this.cfg.aiDelayMs);
     } else {
-      this._setTimer(() => this._autoPick(), this.cfg.pickSeconds * 1000);
+      this._setTimer(() => this._autoPlay(), this.cfg.pickSeconds * 1000);
     }
   }
 
-  _autoPick() {
-    const card = this.hands[this.picker][this.round - 1];
-    this._resolve(rules.aiPickStat(card, this.deck));
+  _autoPlay() {
+    const { card, stat } = rules.aiPickerPlay(this.hands[this.picker], this.deck);
+    this._play(card, stat);
   }
 
-  // Human pick over the wire; validated, then same path as the AI.
-  pick(seat, statKey) {
+  // Human lead over the wire; validated, then same path as the AI.
+  play(seat, cardId, statKey) {
     if (this.phase !== "pick" || seat !== this.picker) return;
     if (!this.deck.stats.some((s) => s.key === statKey)) return;
-    this._resolve(statKey);
+    const card = this.hands[seat].find((c) => c.id === cardId);
+    if (!card) return;
+    this._play(card, statKey);
   }
 
-  _resolve(statKey) {
+  // --- phase 2: everyone else responds, blind to each other ----------------
+
+  _play(card, statKey) {
+    this.phase = "respond";
+    this.playedCard = card;
+    this.playedStat = statKey;
+    this.broadcast({
+      t: "picker_played",
+      seat: this.picker,
+      card,
+      stat: statKey,
+      ends_in: this.cfg.pickSeconds,
+    });
+    this.seats.forEach((s, seat) => {
+      if (seat === this.picker) return;
+      // AI, gone, or holding a single card (no choice left): play for them.
+      if (s.isAI || !s.connected || this.hands[seat].length === 1) {
+        this._autoRespondSoon(seat);
+      }
+    });
+    this._setTimer(() => this._fillResponses(), this.cfg.pickSeconds * 1000);
+  }
+
+  _autoRespondSoon(seat) {
+    // Not the main phase timer: several seats may need their own delay.
+    const delay = this.instant ? 0 : this.cfg.aiDelayMs;
+    setTimeout(() => this._autoRespond(seat), delay);
+  }
+
+  _autoRespond(seat) {
+    if (this.phase !== "respond" || this.responses[seat]) return;
+    const stat = this.deck.stats.find((s) => s.key === this.playedStat);
+    const card = rules.aiRespond(this.hands[seat], stat, this.playedCard.stats[stat.key], this.deck);
+    this._setResponse(seat, card);
+  }
+
+  respond(seat, cardId) {
+    if (this.phase !== "respond" || seat === this.picker || this.responses[seat]) return;
+    const card = this.hands[seat].find((c) => c.id === cardId);
+    if (!card) return;
+    this._setResponse(seat, card);
+  }
+
+  _setResponse(seat, card) {
+    this.responses[seat] = card;
+    this.broadcast({ t: "responded", seat });
+    const allIn = this.seats.every((_, i) => i === this.picker || this.responses[i]);
+    if (allIn) this._resolveRound();
+  }
+
+  _fillResponses() {
+    if (this.phase !== "respond") return;
+    this.seats.forEach((_, seat) => {
+      if (seat !== this.picker && !this.responses[seat]) this._autoRespond(seat);
+    });
+  }
+
+  // --- resolution ------------------------------------------------------------
+
+  _resolveRound() {
     this.phase = "reveal";
-    const stat = this.deck.stats.find((s) => s.key === statKey);
-    const cards = this.seats.map((_, s) => this.hands[s][this.round - 1]);
+    clearTimeout(this._t);
+    this._timerFn = null;
+    const stat = this.deck.stats.find((s) => s.key === this.playedStat);
+    const cards = this.seats.map((_, seat) =>
+      seat === this.picker ? this.playedCard : this.responses[seat]);
+    // Played cards leave the hands for good, win or lose.
+    cards.forEach((card, seat) => {
+      this.hands[seat] = this.hands[seat].filter((c) => c.id !== card.id);
+    });
     const winner = rules.resolveRound(cards, stat.key, stat.higher_wins);
     if (winner >= 0) this.roundsWon[winner]++;
     const nextPicker = winner >= 0 ? winner : this.picker; // tie: picker stays
@@ -153,6 +234,8 @@ class Match {
     this._gpRound();
   }
 
+  // --- golden point ------------------------------------------------------------
+
   _gpRound() {
     this.phase = "gp_pick";
     // Fresh shuffle of the full 50 every face-off round (per the design:
@@ -162,7 +245,7 @@ class Match {
     this.gpPicks = {};
     this.contenders.forEach((seat, i) => {
       this.gpCards[seat] = pool.slice(i * 3, i * 3 + 3);
-      this.gpPicks[seat] = AI_PICK;
+      this.gpPicks[seat] = NO_PICK;
     });
     this.broadcast({
       t: "gp_start",
@@ -182,19 +265,18 @@ class Match {
   }
 
   _gpAutoPickSoon(seat) {
-    // Not the main phase timer: several AI seats may need their own delay.
     const delay = this.instant ? 0 : this.cfg.aiDelayMs;
     setTimeout(() => this.gpPick(seat, Math.floor(Math.random() * 3)), delay);
   }
 
   gpPick(seat, index) {
     if (this.phase !== "gp_pick") return;
-    if (!(seat in this.gpPicks) || this.gpPicks[seat] !== AI_PICK) return;
+    if (!(seat in this.gpPicks) || this.gpPicks[seat] !== NO_PICK) return;
     index = index | 0;
     if (index < 0 || index > 2) return;
     this.gpPicks[seat] = index;
     this.broadcast({ t: "gp_picked", seat });
-    if (this.contenders.every((s) => this.gpPicks[s] !== AI_PICK)) {
+    if (this.contenders.every((s) => this.gpPicks[s] !== NO_PICK)) {
       this._gpResolve();
     }
   }
@@ -202,7 +284,7 @@ class Match {
   _gpFillAndResolve() {
     if (this.phase !== "gp_pick") return;
     for (const seat of this.contenders) {
-      if (this.gpPicks[seat] === AI_PICK) this.gpPicks[seat] = Math.floor(Math.random() * 3);
+      if (this.gpPicks[seat] === NO_PICK) this.gpPicks[seat] = Math.floor(Math.random() * 3);
     }
     this._gpResolve();
   }
@@ -224,6 +306,8 @@ class Match {
       else this._gpRound(); // "the tie breaker keeps going until it's broken"
     }, this.cfg.revealMs);
   }
+
+  // --- end of game ---------------------------------------------------------------
 
   _finish(winnerSeat) {
     if (this.phase === "over") return;
@@ -260,8 +344,10 @@ class Match {
     if (this.phase === "waiting") {
       this.readySeat(seat); // don't wait for a ready that will never come
     } else if (this.phase === "pick" && seat === this.picker) {
-      this._setTimer(() => this._autoPick(), this.cfg.aiDelayMs);
-    } else if (this.phase === "gp_pick" && this.gpPicks[seat] === AI_PICK) {
+      this._setTimer(() => this._autoPlay(), this.cfg.aiDelayMs);
+    } else if (this.phase === "respond" && seat !== this.picker && !this.responses[seat]) {
+      this._autoRespondSoon(seat);
+    } else if (this.phase === "gp_pick" && this.gpPicks[seat] === NO_PICK) {
       this._gpAutoPickSoon(seat);
     }
   }

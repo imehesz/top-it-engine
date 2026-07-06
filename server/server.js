@@ -304,10 +304,19 @@ wss.on("connection", (ws) => {
         break;
       }
 
-      case "pick": {
+      // Picker leads: a card from their hand plus the stat to fight on.
+      case "play": {
         if (!room || !room.match) return;
         const i = seatOf(room, ws);
-        if (i >= 0) room.match.pick(i, String(msg.stat || ""));
+        if (i >= 0) room.match.play(i, String(msg.card || ""), String(msg.stat || ""));
+        break;
+      }
+
+      // Responder answers the face-up lead with any card from their hand.
+      case "respond": {
+        if (!room || !room.match) return;
+        const i = seatOf(room, ws);
+        if (i >= 0) room.match.respond(i, String(msg.card || ""));
         break;
       }
 

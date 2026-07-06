@@ -1,10 +1,15 @@
 extends Node
 class_name LocalGame
 ## Offline 1v1 vs the bot. Emits the exact same protocol messages the
-## server sends (game_start, round_start, round_result, gp_*, game_over),
-## so the game scene renders online and offline games through one code
-## path. Seat 0 is always the human, seat 1 the bot. Bot games are just
-## for fun: never ranked, never recorded.
+## server sends (game_start, round_start, picker_played, responded,
+## round_result, gp_*, game_over), so the game scene renders online and
+## offline games through one code path. Seat 0 is always the human, seat 1
+## the bot. Bot games are just for fun: never ranked, never recorded.
+##
+## Round flow (card-choice rules): the picker plays any card from their
+## hand face up + names the stat; the other side sees it and answers with
+## any card from their own hand; best value takes the round, ties score
+## nobody and keep the picker.
 
 signal message(msg: Dictionary)
 
@@ -12,11 +17,14 @@ const REVEAL_SECS := 3.0
 const AI_DELAY_SECS := 1.2
 
 var deck: Dictionary
-var hands: Array
+var hands: Array # remaining cards per seat; played cards are removed
 var round_no := 1
 var picker := 0
 var scores := [0, 0]
-var phase := "waiting" # pick | reveal | gp_pick | gp_reveal | over
+var phase := "waiting" # pick | respond | reveal | gp_pick | gp_reveal | over
+
+var played_card: Dictionary = {}
+var played_stat := ""
 
 var contenders: Array = []
 var gp_cards := {} # seat -> [3 cards]
@@ -45,6 +53,8 @@ func begin() -> void:
 
 func _start_round() -> void:
 	phase = "pick"
+	played_card = {}
+	played_stat = ""
 	message.emit({
 		"t": "round_start",
 		"round": round_no,
@@ -54,34 +64,79 @@ func _start_round() -> void:
 	})
 	if picker == 1:
 		_delay(AI_DELAY_SECS, func() -> void:
-			_resolve(TopRules.ai_pick_stat(hands[1][round_no - 1], deck)))
+			var lead := TopRules.ai_picker_play(hands[1], deck)
+			_play(lead["card"], lead["stat"]))
 
 
-## Human stat pick from the game scene.
-func pick(stat_key: String) -> void:
+## Human lead from the game scene: card id + stat key.
+func play(card_id: String, stat_key: String) -> void:
 	if phase != "pick" or picker != 0:
 		return
-	for s in deck["stats"]:
-		if str(s["key"]) == stat_key:
-			_resolve(stat_key)
+	if not deck["stats"].any(func(s): return str(s["key"]) == stat_key):
+		return
+	for c in hands[0]:
+		if str(c["id"]) == card_id:
+			_play(c, stat_key)
 			return
 
 
-func _resolve(stat_key: String) -> void:
+func _play(card: Dictionary, stat_key: String) -> void:
+	phase = "respond"
+	played_card = card
+	played_stat = stat_key
+	message.emit({
+		"t": "picker_played",
+		"seat": picker,
+		"card": card,
+		"stat": stat_key,
+		"ends_in": 0,
+	})
+	var responder := 1 - picker
+	if responder == 1:
+		_delay(AI_DELAY_SECS, func() -> void:
+			if phase != "respond":
+				return
+			var stat := _stat_def(played_stat)
+			var target := float(played_card["stats"][played_stat])
+			_respond_with(1, TopRules.ai_respond(hands[1], stat, target, deck)))
+	elif hands[0].size() == 1:
+		# One card left = no choice; play it for the human after a beat.
+		_delay(0.8, func() -> void:
+			if phase == "respond":
+				_respond_with(0, hands[0][0]))
+
+
+## Human response from the game scene.
+func respond(card_id: String) -> void:
+	if phase != "respond" or picker == 0:
+		return
+	for c in hands[0]:
+		if str(c["id"]) == card_id:
+			_respond_with(0, c)
+			return
+
+
+func _respond_with(seat: int, card: Dictionary) -> void:
+	message.emit({"t": "responded", "seat": seat})
+	_resolve_round(card)
+
+
+func _resolve_round(response: Dictionary) -> void:
 	phase = "reveal"
-	var higher := true
-	for s in deck["stats"]:
-		if str(s["key"]) == stat_key:
-			higher = bool(s["higher_wins"])
-	var cards := [hands[0][round_no - 1], hands[1][round_no - 1]]
-	var winner := TopRules.resolve_round(cards, stat_key, higher)
+	var stat := _stat_def(played_stat)
+	var cards := [{}, {}]
+	cards[picker] = played_card
+	cards[1 - picker] = response
+	for seat in 2:
+		hands[seat] = hands[seat].filter(func(c): return str(c["id"]) != str(cards[seat]["id"]))
+	var winner := TopRules.resolve_round(cards, played_stat, bool(stat["higher_wins"]))
 	if winner >= 0:
 		scores[winner] += 1
 	var next_picker := winner if winner >= 0 else picker # tie: picker stays
 	message.emit({
 		"t": "round_result",
 		"round": round_no,
-		"stat": stat_key,
+		"stat": played_stat,
 		"cards": [{"seat": 0, "card": cards[0]}, {"seat": 1, "card": cards[1]}],
 		"winner": winner,
 		"scores": scores,
@@ -164,6 +219,13 @@ func _gp_resolve() -> void:
 func _finish(winner: int) -> void:
 	phase = "over"
 	message.emit({"t": "game_over", "winner": winner, "scores": scores, "ranked": false})
+
+
+func _stat_def(stat_key: String) -> Dictionary:
+	for s in deck["stats"]:
+		if str(s["key"]) == stat_key:
+			return s
+	return {}
 
 
 func _delay(secs: float, fn: Callable) -> void:
